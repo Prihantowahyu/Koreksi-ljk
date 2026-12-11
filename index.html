@@ -274,7 +274,7 @@ const saveCfg=()=>store.set('cfg',cfg);
 const saveRecs=()=>store.set('records',records.map(({mem,...r})=>r));
 const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[s.length>>1]:0};
 const fmt=n=>n==null?'–':Number(n).toLocaleString(undefined,{maximumFractionDigits:1});
-let toastT;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2600)}
+let toastT;function toast(t,ms){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,ms||2600)}
 
 /* ---------- pengolahan gambar ---------- */
 function fail(msg,extra){const e=new Error(msg);Object.assign(e,extra||{});return e}
@@ -714,6 +714,7 @@ function renderRecap(){
     ${prov?`<p class="note">${prov} LJK masih bernilai sementara karena essay belum lengkap dinilai.</p>`:''}
     <div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th></tr></thead><tbody>${records.map((r,i)=>{const s=sc[i];return`<tr><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&!r.sent?' <span class="tag">belum terkirim</span>':''}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum!==undefined?s.sum:records[i].essay.slice(0,cfg.nEssay).reduce((a,b)=>a+(Number(b)||0),0)):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td></tr>`}).join('')}</tbody></table></div>
     <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum terkirim)</button>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn" ${dl?'':'hidden'}>Simpan file CSV</button></div>
+    ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Belum ada pengiriman. LJK yang belum selesai dikirim sebagai draft.')}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
     <button class="btn warn sm" type="button" id="clearAll">Hapus semua rekap</button>
   </div>
@@ -722,7 +723,7 @@ $('#v-rec').addEventListener('click',async e=>{
   const t=e.target;
   if(t.closest('[data-go]')){show(t.closest('[data-go]').dataset.go);return}
   const rb=t.closest('[data-rec]');if(rb){cur=+rb.dataset.rec;show('rev');return}
-  if(t.closest('#sendBtn')){const b=t.closest('#sendBtn'),list=unsent();if(!list.length){toast('Semua sudah terkirim');return}b.disabled=true;b.textContent='Mengirim…';try{await sendRecords(list);toast(list.length+' LJK terkirim')}catch(err){toast('Gagal: '+(err.message||'tidak tersambung'))}renderRecap();return}
+  if(t.closest('#sendBtn')){const b=t.closest('#sendBtn'),list=unsent();if(!list.length){toast('Semua sudah terkirim');return}b.disabled=true;b.textContent='Mengirim…';try{await sendRecords(list);lastSend={ok:true,msg:list.length+' LJK terkirim pukul '+stamp()+'.'}}catch(err){lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(err.message||'tidak tersambung')}}renderRecap();return}
   if(t.closest('#copyBtn')){const{head,rows}=tableData(),txt=[head,...rows].map(r=>r.join('\t')).join('\n');let ok=false;
     try{await navigator.clipboard.writeText(txt);ok=true}catch(err){}
     if(ok)toast('Tersalin. Tempel di Excel atau Google Sheets.');else{const ta=$('#tsv');ta.value=txt;ta.hidden=false;ta.focus();ta.select();toast('Pilih semua teks di kotak lalu salin.')}return}
@@ -733,8 +734,8 @@ $('#v-rec').addEventListener('click',async e=>{
 
 
 /* ---------- Google Sheets ---------- */
-const HEAD=['ID','Waktu','Nama','No Peserta','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:NQ},(_,i)=>'J'+(i+1))];
-function rowOf(r){const s=scoreOf(r);return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...r.answers.slice(0,NQ)]}
+const HEAD=['ID','Waktu','Nama','No Peserta','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:NQ},(_,i)=>'J'+(i+1)),'Status'];
+function rowOf(r){const s=scoreOf(r);return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...r.answers.slice(0,NQ),(r.done&&s.complete)?'selesai':'draft']}
 async function sheetPost(body){
   const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||''},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
@@ -742,18 +743,20 @@ async function sheetPost(body){
 async function sendRecords(list){
   const keyRows=[['Soal',...Array.from({length:NQ},(_,i)=>i+1)],['Kunci',...cfg.key.slice(0,NQ)]];
   await sheetPost({head:HEAD,rows:list.map(rowOf),key:keyRows});
-  const now=Date.now();list.forEach(r=>r.sent=now);saveRecs()}
-const unsent=()=>records.filter(r=>r.done&&!r.sent);
+  const now=Date.now();list.forEach(r=>{r.sent=now;r.sentDone=!!r.done});saveRecs()}
+const unsent=()=>records.filter(r=>!r.sent||(r.done&&!r.sentDone));
+let lastSend=null;
+const stamp=()=>new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});
 async function autoSend(rec){
   if(!cfg.sheetUrl)return;
-  try{await sendRecords([rec]);toast('Terkirim ke Google Sheets')}catch(e){toast('Belum terkirim: '+(e.message||'gagal'));}
+  try{await sendRecords([rec]);lastSend={ok:true,msg:'Terkirim pukul '+stamp()+'.'};toast('Terkirim ke Google Sheets')}catch(e){lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(e.message||'tidak tersambung')};toast('Belum terkirim. '+lastSend.msg+' Buka tab Rekap untuk mengirim ulang.',7000)}
   badge()}
 $('#sheetUrl').addEventListener('input',e=>{cfg.sheetUrl=e.target.value.trim();saveCfg()});
 $('#sheetPw').addEventListener('input',e=>{cfg.sheetPw=e.target.value.trim();saveCfg()});
 $('#testSheet').addEventListener('click',async()=>{
   const m=$('#sheetMsg');if(!/^https:\/\/script\.google\.com\//.test(cfg.sheetUrl||'')){m.textContent='Alamat harus diawali https://script.google.com/';return}
   m.textContent='Menghubungi Google…';
-  try{await sheetPost({ping:true});m.textContent='Tersambung. Kata sandi benar.'}catch(e){m.textContent='Gagal: '+(e.message||'tidak tersambung')}});
+  try{const j=await sheetPost({ping:true,test:true});m.textContent=j.sheet?'Tersambung ke "'+j.sheet+'". Satu baris uji ditulis di tab Tes. Jika tab Tes muncul di sheet Anda, pengiriman siap.':'Kata sandi benar, tetapi skrip di Google masih versi lama. Tempel Code.gs terbaru lalu buat New deployment.'}catch(e){m.textContent='Gagal: '+(e.message||'tidak tersambung')}});
 
 /* ---------- mulai ---------- */
 loadSamples();
