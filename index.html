@@ -605,6 +605,11 @@ async function handleFiles(files){
       log.unshift({ok:true,id:rec.id,name:rec.name,overlay:rec.mem.overlay,summary:`Benar ${sc.ok} dari ${sc.n}. ${d?`<b>${d} jawaban perlu dicek.</b>`:'Semua huruf terbaca yakin.'}`})}
     catch(err){log.unshift({ok:false,name:files[i].name||('Foto '+(i+1)),msg:err.message||'Foto gagal diproses.',overlay:err.overlay})}}
   $('#busy').hidden=true;saveRecs();badge();
+  if(cfg.sheetUrl&&okN){
+  sendRecords(unsent())
+    .then(()=>{lastSend={ok:true,msg:'Hasil pindai terkirim pukul '+stamp()+'.'};toast('Hasil pindai terkirim ke Sheet')})
+    .catch(e=>{lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(e.message||'tidak tersambung')};toast('Belum terkirim: '+(e.message||'tidak tersambung')+'. Coba lagi dari tab Rekap.',7000)});
+}
   if(okN===1&&log.length===1){cur=records.findIndex(r=>r.id===lastId);show('rev')}else renderScan()}
 ['fCam','fGal'].forEach(id=>$('#'+id).addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';handleFiles(f)}));
 
