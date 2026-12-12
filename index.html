@@ -199,6 +199,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
       <p class="hint">Setiap LJK yang selesai dikirim ke Google Sheet Anda. Pasang skrip dari berkas panduan, lalu tempel alamatnya di sini.</p>
       <div><label class="lbl" for="sheetUrl">Alamat Web app</label><input id="sheetUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></div>
       <div><label class="lbl" for="sheetPw">Kata sandi (sama dengan di skrip)</label><input id="sheetPw" type="text" autocomplete="off" spellcheck="false"></div>
+      <div><label class="lbl" for="sheetTarget">Alamat spreadsheet tujuan (opsional)</label><input id="sheetTarget" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…/edit"><p class="hint" style="margin-top:6px">Kosongkan untuk memakai spreadsheet tempat skrip dibuat. Kalau diisi, ganti spreadsheet cukup tempel alamat barunya di sini.</p></div>
       <button class="btn ghost sm" id="testSheet" type="button">Tes sambungan</button>
       <p class="hint" id="sheetMsg" role="status"></p>
     </div>
@@ -569,7 +570,7 @@ function renderKey(){
   $('#keyCount').textContent=keyCountN()+'/'+cfg.nPG;
   $('#keyGrid').innerHTML=cfg.key.map((k,q)=>`<button type="button" class="kc ${k?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k||'kosong'}"><i>${q+1}</i>${k}</button>`).join('');
   const kt=$('#keyText');if(document.activeElement!==kt){let s=cfg.key.map(k=>k||'-').join('');kt.value=s.replace(/-+$/,'')}
-  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#sens').value=cfg.sens;if(document.activeElement!==$('#sheetUrl'))$('#sheetUrl').value=cfg.sheetUrl||'';if(document.activeElement!==$('#sheetPw'))$('#sheetPw').value=cfg.sheetPw||'';
+  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#sens').value=cfg.sens;if(document.activeElement!==$('#sheetUrl'))$('#sheetUrl').value=cfg.sheetUrl||'';if(document.activeElement!==$('#sheetPw'))$('#sheetPw').value=cfg.sheetPw||'';if(document.activeElement!==$('#sheetTarget'))$('#sheetTarget').value=cfg.sheetTarget||'';
   $('#wHint').textContent=cfg.nEssay>0?`Nilai akhir = pilihan ganda ${cfg.wPG}% + essay ${100-cfg.wPG}%. Tiap soal pilihan ganda bernilai sama, salah dan kosong tidak mengurangi.`:'Tanpa essay, nilai akhir hanya dari pilihan ganda.';
   $('#trainHint').textContent=samples.length?`${samples.length} contoh tulisan siswa sudah dipelajari dari koreksi Anda.`:'Setiap kali Anda memperbaiki satu huruf di tab Koreksi, aplikasi mempelajari gaya tulisan itu dan makin akurat.'}
 $('#keyGrid').addEventListener('click',e=>{const b=e.target.closest('.kc');if(!b)return;const q=+b.dataset.q,i=LET.indexOf(cfg.key[q]);cfg.key[q]=i>=4?'':LET[i+1];saveCfg();renderKey()});
@@ -718,7 +719,7 @@ function renderRecap(){
     <div class="stats"><div><b>${fmt(mean)}</b><span>rata-rata</span></div><div><b>${fmt(Math.max(...vals))}</b><span>tertinggi</span></div><div><b>${fmt(Math.min(...vals))}</b><span>terendah</span></div></div>
     ${prov?`<p class="note">${prov} LJK masih bernilai sementara karena essay belum lengkap dinilai.</p>`:''}
     <div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th></tr></thead><tbody>${records.map((r,i)=>{const s=sc[i];return`<tr><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&!r.sent?' <span class="tag">belum terkirim</span>':''}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum!==undefined?s.sum:records[i].essay.slice(0,cfg.nEssay).reduce((a,b)=>a+(Number(b)||0),0)):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td></tr>`}).join('')}</tbody></table></div>
-    <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum terkirim)</button>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn" ${dl?'':'hidden'}>Simpan file CSV</button></div>
+    <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum terkirim)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn" ${dl?'':'hidden'}>Simpan file CSV</button></div>
     ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Belum ada pengiriman. LJK yang belum selesai dikirim sebagai draft.')}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
     <button class="btn warn sm" type="button" id="clearAll">Hapus semua rekap</button>
@@ -728,6 +729,7 @@ $('#v-rec').addEventListener('click',async e=>{
   const t=e.target;
   if(t.closest('[data-go]')){show(t.closest('[data-go]').dataset.go);return}
   const rb=t.closest('[data-rec]');if(rb){cur=+rb.dataset.rec;show('rev');return}
+  if(t.closest('#resendBtn')){if(!records.length){toast('Belum ada LJK');return}records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs();const b=t.closest('#resendBtn'),list=unsent();b.disabled=true;b.textContent='Mengirim…';try{await sendRecords(list);lastSend={ok:true,msg:list.length+' LJK dikirim ulang pukul '+stamp()+'.'}}catch(err){lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(err.message||'tidak tersambung')}}renderRecap();return}
   if(t.closest('#sendBtn')){const b=t.closest('#sendBtn'),list=unsent();if(!list.length){toast('Semua sudah terkirim');return}b.disabled=true;b.textContent='Mengirim…';try{await sendRecords(list);lastSend={ok:true,msg:list.length+' LJK terkirim pukul '+stamp()+'.'}}catch(err){lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(err.message||'tidak tersambung')}}renderRecap();return}
   if(t.closest('#copyBtn')){const{head,rows}=tableData(),txt=[head,...rows].map(r=>r.join('\t')).join('\n');let ok=false;
     try{await navigator.clipboard.writeText(txt);ok=true}catch(err){}
@@ -742,7 +744,7 @@ $('#v-rec').addEventListener('click',async e=>{
 const HEAD=['ID','Waktu','Nama','No Peserta','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:NQ},(_,i)=>'J'+(i+1)),'Status'];
 function rowOf(r){const s=scoreOf(r);return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...r.answers.slice(0,NQ),(r.done&&s.complete)?'selesai':'draft']}
 async function sheetPost(body){
-  const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||''},body))});
+  const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||'',ss:sheetId()},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
   if(!j.ok)throw new Error(j.error||'Ditolak oleh skrip.');return j}
 async function sendRecords(list){
@@ -758,6 +760,11 @@ async function autoSend(rec){
   badge()}
 $('#sheetUrl').addEventListener('input',e=>{cfg.sheetUrl=e.target.value.trim();saveCfg()});
 $('#sheetPw').addEventListener('input',e=>{cfg.sheetPw=e.target.value.trim();saveCfg()});
+const sheetId=()=>{const s=(cfg.sheetTarget||'').trim(),m=s.match(/\/d\/([\w-]{20,})/);return m?m[1]:(/^[\w-]{20,}$/.test(s)?s:'')};
+$('#sheetTarget').addEventListener('change',e=>{
+  const before=sheetId();cfg.sheetTarget=e.target.value.trim();saveCfg();
+  if(cfg.sheetTarget&&!sheetId()){toast('Alamat spreadsheet tidak dikenali. Tempel alamat lengkapnya dari browser.',5000);return}
+  if(sheetId()!==before){records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs();toast('Tujuan diganti. Semua LJK akan dikirim ulang dari tab Rekap.',5000)}});
 $('#testSheet').addEventListener('click',async()=>{
   const m=$('#sheetMsg');if(!/^https:\/\/script\.google\.com\//.test(cfg.sheetUrl||'')){m.textContent='Alamat harus diawali https://script.google.com/';return}
   m.textContent='Menghubungi Google…';
