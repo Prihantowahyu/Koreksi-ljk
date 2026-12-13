@@ -1789,7 +1789,9 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 $('#installBtn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true});
 window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('Aplikasi terpasang di perangkat')});
 loadSamples();
-window.__ljk={featureFrom,resample,blur,countHoles,dilate,buildGrid,rotateImg,loadImage,toGray,adaptive,components,findBoxes,processFile,classifyG,cfg,records,readPatch,get userTpl(){return userTpl}};
+window.__ljk={featureFrom,resample,blur,countHoles,dilate,buildGrid,rotateImg,loadImage,toGray,adaptive,components,findBoxes,processFile,classifyG,cfg,records,readPatch,get userTpl(){return userTpl},
+  /* dipakai skrip tambahan di bawah (saran & koreksi nama); roster di-reassign, jadi lewat getter */
+  get roster(){return roster},normNm,lev,nameSim,findRoster,loadRoster,toast};
 show(keyCountN()>=cfg.nPG?'scan':'key');
 })();
 </script>
@@ -2419,7 +2421,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   function ins(el,txt){
     if(isEsin(el)){
       if(txt===' ')return;
-      var mx=(typeof cfg!=='undefined'&&cfg.maxEssay)||10;
+      var mx=((window.__ljk&&window.__ljk.cfg&&window.__ljk.cfg.maxEssay)||10);
       if(txt==='P'){el.value=String(mx);fire(el);return}
       if(txt==='H'){el.value=String(mx/2);fire(el);return}
     }
@@ -2491,7 +2493,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   var info=document.getElementById('bkInfo');
   function pad(n){return String(n).padStart(2,'0')}
   function stamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())}
-  function say(t){if(typeof toast==='function')toast(t,3500)}
+  function say(t){var f=window.__ljk&&window.__ljk.toast;if(f)f(t,3500)}
   function showLast(){
     var t=null;try{t=localStorage.getItem(PFX+'lastBackup')}catch(_){}
     var n=0;try{n=(typeof records!=='undefined'&&records)?records.length:0}catch(_){}
@@ -2662,10 +2664,19 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 <script>
 (function(){
   var SEL='#mNama,#rName';
+  /* roster, cfg, dan fungsi pencocok nama berada di dalam skrip utama (tidak global), ambil lewat window.__ljk */
+  function J(){return window.__ljk||{}}
+  function getRoster(){return J().roster||[]}
+  function normNm(s){var f=J().normNm;return f?f(s):String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim()}
+  function lev(a,b){return J().lev(a,b)}
+  function nameSim(a,b){return J().nameSim(a,b)}
+  function findRoster(n,no,k){var f=J().findRoster;return f?f(n,no,k):null}
+  function toast(t,ms){var f=J().toast;if(f)f(t,ms)}
   function esc2(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function boxFor(el){return document.getElementById(el.id==='mNama'?'nmSug':'nmSugR')}
   function suggest(v){
-    if(typeof roster==='undefined'||!roster||!roster.length)return[];
+    var roster=getRoster();
+    if(!roster.length||!J().nameSim)return[];
     var q=normNm(v);if(q.length<2)return[];
     var toks=q.split(' ');
     var out=[];
@@ -2683,7 +2694,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
     var box=boxFor(el);if(!box)return;
     var cur=normNm(el.value);
     var list=suggest(el.value).filter(function(x){return normNm(x.nama)!==cur||list_dupe(x)});
-    function list_dupe(x){return roster.filter(function(r){return normNm(r.nama)===normNm(x.nama)}).length>1}
+    function list_dupe(x){return getRoster().filter(function(r){return normNm(r.nama)===normNm(x.nama)}).length>1}
     box._items=list;
     box.innerHTML=list.map(function(x,i){return'<button type="button" class="nmchip" data-i="'+i+'">'+esc2(x.nama)+(x.kelas?' <small>'+esc2(x.kelas)+'</small>':'')+'</button>'}).join('');
   }
@@ -2726,7 +2737,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
       if(hit&&normNm(v)!==normNm(hit.s.nama)){
         t.value=hit.s.nama;
         t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));
-        if(typeof toast==='function')toast('Nama dikoreksi: '+hit.s.nama,2500);
+        toast('Nama dikoreksi: '+hit.s.nama,2500);
       }
       clear(t);
     },200);
@@ -2734,10 +2745,10 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 
   /* status daftar siswa di perangkat ini */
   var hint=document.getElementById('rosterHint');
-  function okUrl(){return /^https:\/\/script\.google\.com\//.test((typeof cfg!=='undefined'&&cfg.sheetUrl)||'')}
+  function okUrl(){return /^https:\/\/script\.google\.com\//.test((J().cfg&&J().cfg.sheetUrl)||'')}
   function status(){
     if(!hint)return;
-    var n=(typeof roster!=='undefined'&&roster)?roster.length:0;
+    var n=getRoster().length;
     if(n){hint.innerHTML='✓ '+n+' nama siswa tersedia. Ketik beberapa huruf lalu ketuk nama yang muncul, atau biarkan dikoreksi otomatis.';hint.style.color=''}
     else if(okUrl()){hint.innerHTML='Daftar siswa belum ada di perangkat ini, nama tidak bisa dikoreksi otomatis. <button type="button" class="btn sm" id="rhLoad">Muat Daftar Siswa</button>';hint.style.color='var(--warn)'}
     else{hint.innerHTML='Daftar siswa belum ada di perangkat ini. Atur Google Sheets di Pengaturan Lanjutan (tab 1) lalu muat daftar siswa, atau gunakan <b>Pulihkan dari File</b> dengan cadangan dari perangkat lain.';hint.style.color='var(--warn)'}
@@ -2745,8 +2756,6 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   if(hint)hint.addEventListener('click',function(e){
     if(e.target.id==='rhLoad'){e.target.disabled=true;e.target.textContent='Memuat…';var b=document.getElementById('loadRoster');if(b)b.click()}
   });
-  var _rr=window.renderRoster;
-  if(typeof _rr==='function')window.renderRoster=function(){var r=_rr.apply(this,arguments);status();return r};
   status();
   setInterval(status,2500);
 
@@ -2754,8 +2763,8 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   window.addEventListener('load',function(){
     setTimeout(function(){
       try{
-        var old=!(cfg.rosterAt)||(Date.now()-cfg.rosterAt>3*864e5);
-        if(okUrl()&&(!roster.length||old)&&typeof loadRoster==='function')loadRoster();
+        var c=J().cfg||{},old=!(c.rosterAt)||(Date.now()-c.rosterAt>3*864e5);
+        if(okUrl()&&(!getRoster().length||old)&&typeof J().loadRoster==='function')J().loadRoster();
       }catch(_){}
     },1200);
   });
