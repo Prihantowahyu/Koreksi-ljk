@@ -467,6 +467,8 @@ body.man-mode .fab{display:none}
           <div><label class="lbl" for="mNama">Nama Peserta</label><input id="mNama" type="text" list="rosterList" autocomplete="off" enterkeyhint="next"></div>
           <div><label class="lbl" for="mNo">Nomor Peserta</label><input id="mNo" type="text" autocomplete="off" enterkeyhint="next"></div>
         </div>
+        <div class="nmsug" id="nmSug"></div>
+        <p class="hint" id="rosterHint"></p>
         <div id="mAnsWrap">
           <label class="lbl" for="mAns">Jawaban siswa (ketik berurutan)</label>
           <input id="mAns" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="contoh: BCADEABCDE…">
@@ -1266,6 +1268,7 @@ function renderReview(){
       <div><label class="lbl" for="rMapel">Mata Pelajaran</label><input id="rMapel" type="text" value="${esc(rec.mapel||'')}" autocomplete="off" placeholder="misal: Pemkom"></div>
       <div><label class="lbl" for="rKelas">Kelas</label><input id="rKelas" type="text" value="${esc(rec.kelas||'')}" autocomplete="off" placeholder="misal: XI TKJ 1"></div>
     </div>
+    <div class="nmsug" id="nmSugR"></div>
     ${records.length>1?`<button class="btn ghost sm" type="button" id="applyMetaAll">Terapkan Mapel &amp; Kelas ini ke semua LJK</button>`:''}
   </div>
   ${cfg.nPG>0?`<div class="strip">Pilihan Ganda <span class="cnt">${sc.ok}/${sc.n} benar</span></div>
@@ -2479,74 +2482,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 <!-- ===== Akhir tambahan ===== -->
 
 
-<!-- ===== Tambahan: saran nama dari daftar siswa (khusus HP) ===== -->
-<style>
-.vsug{position:fixed;z-index:70;background:var(--surface);border:1.5px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-height:224px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.vsug[hidden]{display:none!important}
-.vsug button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--fg);font:600 14.5px var(--font-body);text-align:left;cursor:pointer}
-.vsug button:last-child{border-bottom:0}
-.vsug button:active{background:var(--accent-soft)}
-.vsug small{color:var(--muted);font:500 12px var(--font-mono);white-space:nowrap}
-</style>
-<div class="vsug" id="vsug" hidden role="listbox" aria-label="Saran nama siswa"></div>
-<script>
-(function(){
-  var mq=window.matchMedia('(hover:none) and (pointer:coarse)');
-  var box=document.getElementById('vsug'),cur=null;
-  var SEL='#mNama,#rName';
-  function norm(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim()}
-  function list(el){
-    if(typeof roster==='undefined'||!roster||!roster.length)return[];
-    var v=el.value,whole=el.selectionStart===0&&el.selectionEnd===v.length&&v.length>0;
-    var q=whole?'':norm(v),toks=q?q.split(' '):[];
-    var out=roster.filter(function(x){var n=norm(x.nama);return toks.every(function(t){return n.indexOf(t)>=0})});
-    if(q)out.sort(function(a,b){return(norm(a.nama).indexOf(q)===0?0:1)-(norm(b.nama).indexOf(q)===0?0:1)});
-    return out.slice(0,60);
-  }
-  function place(el){
-    var r=el.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height:innerHeight,off=vv?vv.offsetTop:0;
-    var below=vh-(r.bottom-off)-8,above=r.top-off-8,h=Math.min(224,box.scrollHeight);
-    box.style.left=Math.max(8,r.left)+'px';box.style.width=Math.min(r.width,innerWidth-16)+'px';
-    if(below>=Math.min(h,140)||below>=above){box.style.top=(r.bottom+4)+'px';box.style.bottom='auto';box.style.maxHeight=Math.max(88,Math.min(224,below))+'px'}
-    else{box.style.top='auto';box.style.bottom=(innerHeight-r.top+4)+'px';box.style.maxHeight=Math.max(88,Math.min(224,above))+'px'}
-  }
-  function render(el){
-    if(!mq.matches)return;
-    var items=list(el);
-    if(!items.length){hide();return}
-    cur=el;
-    box.innerHTML=items.map(function(x,i){return'<button type="button" role="option" data-i="'+i+'"><span>'+String(x.nama).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})+'</span>'+(x.kelas?'<small>'+String(x.kelas).replace(/[&<>"]/g,'')+'</small>':'')+'</button>'}).join('');
-    box._items=items;box.hidden=false;place(el);
-  }
-  function hide(){box.hidden=true;cur=null}
-  function pick(i){
-    var el=cur,x=box._items&&box._items[i];if(!el||!x)return;
-    el.value=x.nama;
-    el.dispatchEvent(new Event('input',{bubbles:true}));
-    el.dispatchEvent(new Event('change',{bubbles:true}));
-    hide();
-    var nx=el.id==='mNama'?document.getElementById('mNo'):null;if(nx)nx.focus();else el.blur();
-  }
-  document.addEventListener('focusin',function(e){
-    var t=e.target;if(!t.matches||!t.matches(SEL)){if(!box.contains(t))hide();return}
-    if(mq.matches)t.removeAttribute('list');           /* pakai daftar saran sendiri, bukan bawaan browser */
-    setTimeout(function(){if(document.activeElement===t)render(t)},80);
-  });
-  document.addEventListener('input',function(e){var t=e.target;if(t.matches&&t.matches(SEL))render(t)});
-  document.addEventListener('focusout',function(e){
-    var t=e.target;if(!t.matches||!t.matches(SEL))return;
-    setTimeout(function(){if(!cur||document.activeElement!==cur)hide()},150);
-  });
-  box.addEventListener('pointerdown',function(e){e.preventDefault()});
-  box.addEventListener('mousedown',function(e){e.preventDefault()});
-  box.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
-  var rf=function(){if(cur&&!box.hidden)place(cur)};
-  window.addEventListener('scroll',rf,true);window.addEventListener('resize',rf);
-  if(window.visualViewport){visualViewport.addEventListener('resize',rf);visualViewport.addEventListener('scroll',rf)}
-  document.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key==='Escape')hide()},true);
-})();
-</script>
-<!-- ===== Akhir saran nama ===== -->
+
 
 <!-- ===== Tambahan: cadangan data & kata sandi ===== -->
 <script>
@@ -2713,5 +2649,118 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(set);
 })();
 </script>
+
+<!-- ===== Tambahan: saran & koreksi nama otomatis (HP & laptop) ===== -->
+<style>
+.nmsug{display:flex;flex-wrap:wrap;gap:6px}
+.nmsug:empty{display:none}
+.nmchip{min-height:40px;padding:6px 12px;border:1.5px solid var(--accent);border-radius:99px;background:var(--accent-soft);color:var(--fg);font:600 13.5px var(--font-body);cursor:pointer;display:inline-flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent;text-align:left}
+.nmchip small{color:var(--muted);font:500 11.5px var(--font-mono)}
+.nmchip:active{background:var(--accent);color:var(--accent-fg)}
+#rosterHint .btn{margin-left:6px;min-height:32px;padding:2px 12px;font-size:12.5px}
+</style>
+<script>
+(function(){
+  var SEL='#mNama,#rName';
+  function esc2(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function boxFor(el){return document.getElementById(el.id==='mNama'?'nmSug':'nmSugR')}
+  function suggest(v){
+    if(typeof roster==='undefined'||!roster||!roster.length)return[];
+    var q=normNm(v);if(q.length<2)return[];
+    var toks=q.split(' ');
+    var out=[];
+    roster.forEach(function(x){
+      var n=normNm(x.nama),nt=n.split(' ');
+      var hit=toks.every(function(t){var tol=t.length>=5?2:1;return n.indexOf(t)>=0||(t.length>=3&&nt.some(function(w){return lev(t,w.slice(0,t.length))<=tol}))});
+      var sim=nameSim(v,x.nama);
+      if(hit||sim>=0.55)out.push({x:x,sc:(hit?1:0)+sim+(n.indexOf(q)===0?0.5:0)});
+    });
+    out.sort(function(a,b){return b.sc-a.sc});
+    var seen={};
+    return out.filter(function(o){var k=o.x.nama+'|'+o.x.kelas;if(seen[k])return false;seen[k]=1;return true}).slice(0,5).map(function(o){return o.x});
+  }
+  function render(el){
+    var box=boxFor(el);if(!box)return;
+    var cur=normNm(el.value);
+    var list=suggest(el.value).filter(function(x){return normNm(x.nama)!==cur||list_dupe(x)});
+    function list_dupe(x){return roster.filter(function(r){return normNm(r.nama)===normNm(x.nama)}).length>1}
+    box._items=list;
+    box.innerHTML=list.map(function(x,i){return'<button type="button" class="nmchip" data-i="'+i+'">'+esc2(x.nama)+(x.kelas?' <small>'+esc2(x.kelas)+'</small>':'')+'</button>'}).join('');
+  }
+  function clear(el){var b=boxFor(el);if(b){b.innerHTML='';b._items=[]}}
+  function pick(box,i){
+    var el=box.id==='nmSug'?document.getElementById('mNama'):document.getElementById('rName');
+    var x=box._items&&box._items[i];if(!el||!x)return;
+    el.value=x.nama;
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+    clear(el);
+    if(el.id==='mNama'){var k=document.getElementById('mKelas');if(x.kelas&&k&&!k.value.trim()){k.value=x.kelas;k.dispatchEvent(new Event('input',{bubbles:true}))}
+      var nx=document.getElementById('mNo');if(nx)nx.focus()}
+  }
+  /* delegasi: wadah di layar Koreksi dibuat ulang tiap render */
+  ['pointerdown','mousedown'].forEach(function(ev){
+    document.addEventListener(ev,function(e){if(e.target.closest&&e.target.closest('.nmsug button'))e.preventDefault()},true);
+  });
+  document.addEventListener('click',function(e){
+    var c=e.target.closest&&e.target.closest('.nmsug button[data-i]');
+    if(c)pick(c.parentElement,+c.dataset.i);
+  });
+
+  document.addEventListener('focusin',function(e){
+    var t=e.target;if(!t.matches||!t.matches(SEL))return;
+    t.removeAttribute('list');                         /* pakai saran sendiri, bukan menu bawaan browser */
+    clear(t);
+  });
+  document.addEventListener('input',function(e){var t=e.target;if(t.matches&&t.matches(SEL))render(t)});
+
+  /* koreksi otomatis begitu kolom nama ditinggalkan (Input Manual) */
+  document.addEventListener('focusout',function(e){
+    var t=e.target;if(!t.matches||t.id!=='mNama')return;
+    setTimeout(function(){
+      var box=boxFor(t);
+      if(document.activeElement===t)return;
+      var v=t.value.trim();if(!v)return;
+      var kel=(document.getElementById('mKelas')||{}).value||'';
+      var hit=findRoster(v,'',kel);
+      if(hit&&normNm(v)!==normNm(hit.s.nama)){
+        t.value=hit.s.nama;
+        t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));
+        if(typeof toast==='function')toast('Nama dikoreksi: '+hit.s.nama,2500);
+      }
+      clear(t);
+    },200);
+  });
+
+  /* status daftar siswa di perangkat ini */
+  var hint=document.getElementById('rosterHint');
+  function okUrl(){return /^https:\/\/script\.google\.com\//.test((typeof cfg!=='undefined'&&cfg.sheetUrl)||'')}
+  function status(){
+    if(!hint)return;
+    var n=(typeof roster!=='undefined'&&roster)?roster.length:0;
+    if(n){hint.innerHTML='✓ '+n+' nama siswa tersedia. Ketik beberapa huruf lalu ketuk nama yang muncul, atau biarkan dikoreksi otomatis.';hint.style.color=''}
+    else if(okUrl()){hint.innerHTML='Daftar siswa belum ada di perangkat ini, nama tidak bisa dikoreksi otomatis. <button type="button" class="btn sm" id="rhLoad">Muat Daftar Siswa</button>';hint.style.color='var(--warn)'}
+    else{hint.innerHTML='Daftar siswa belum ada di perangkat ini. Atur Google Sheets di Pengaturan Lanjutan (tab 1) lalu muat daftar siswa, atau gunakan <b>Pulihkan dari File</b> dengan cadangan dari perangkat lain.';hint.style.color='var(--warn)'}
+  }
+  if(hint)hint.addEventListener('click',function(e){
+    if(e.target.id==='rhLoad'){e.target.disabled=true;e.target.textContent='Memuat…';var b=document.getElementById('loadRoster');if(b)b.click()}
+  });
+  var _rr=window.renderRoster;
+  if(typeof _rr==='function')window.renderRoster=function(){var r=_rr.apply(this,arguments);status();return r};
+  status();
+  setInterval(status,2500);
+
+  /* muat otomatis daftar siswa bila kosong atau sudah lama (butuh internet) */
+  window.addEventListener('load',function(){
+    setTimeout(function(){
+      try{
+        var old=!(cfg.rosterAt)||(Date.now()-cfg.rosterAt>3*864e5);
+        if(okUrl()&&(!roster.length||old)&&typeof loadRoster==='function')loadRoster();
+      }catch(_){}
+    },1200);
+  });
+})();
+</script>
+<!-- ===== Akhir saran & koreksi nama ===== -->
 </body>
 </html>
