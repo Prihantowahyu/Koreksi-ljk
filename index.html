@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0F172A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
 <title>Koreksi LJK — Cepat, Tepat & Fleksibel</title>
 <meta name="description" content="Aplikasi koreksi lembar jawaban komputer (LJK) di HP dan Laptop. Deteksi otomatis identitas siswa, koreksi individu atau massal, analisis butir soal, dan ekspor fleksibel ke Google Sheets.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -215,6 +221,10 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 .footer-contact{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font:600 13px var(--font-mono);text-decoration:none;border:1px solid transparent;transition:transform .12s,border-color .15s}
 .footer-contact:hover{transform:translateY(-1px);border-color:var(--ok)}
 @media (max-width:520px){.footer-card{justify-content:center;text-align:center}.footer-brand{flex-direction:column;gap:6px}}
+@media (min-width:520px){.span2{grid-column:span 2}}
+@media (max-width:600px){input[type=text],input[type=number],input[type=search],select{font-size:16px}}
+@media (max-width:400px){.tab{font-size:11px;gap:3px}.brandin .sub{display:none}}
+.btn,.kc,.cell,.tab,.icon-btn{touch-action:manipulation}
 </style>
 </head>
 <body>
@@ -227,6 +237,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
       <div><b>KOREKSI LJK</b><span class="sub">Otomatis · HP &amp; Laptop · Individu / Massal</span></div>
     </div>
     <div style="display:flex;gap:6px;align-items:center">
+      <button class="icon-btn" id="installBtn" type="button" title="Install ke layar utama" aria-label="Install Aplikasi" hidden style="width:auto;padding:0 10px;font-size:12.5px;font-weight:700;gap:5px;display:inline-flex;align-items:center;background:var(--accent);border-color:var(--accent)">📲 Install</button>
       <button class="icon-btn" id="guideBtn" type="button" title="Panduan penggunaan" aria-label="Panduan" style="width:auto;padding:0 10px;font-size:12.5px;font-weight:700;gap:5px;display:inline-flex;align-items:center">❓ Panduan</button>
       <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema terang/gelap" aria-label="Ganti tema">🌓</button>
     </div>
@@ -278,7 +289,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
         <div><label class="lbl" for="sheetPw">Kata Sandi Skrip</label><input id="sheetPw" type="text" autocomplete="off" spellcheck="false" placeholder="sama dengan PASSWORD di kode.gs"></div>
       </div>
       <div class="fields">
-        <div style="grid-column:span 2"><label class="lbl" for="sheetTarget">URL / ID Spreadsheet Tujuan Aktif</label><input id="sheetTarget" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…/edit (kosong = sheet tempat skrip)"></div>
+        <div class="span2"><label class="lbl" for="sheetTarget">URL / ID Spreadsheet Tujuan Aktif</label><input id="sheetTarget" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…/edit (kosong = sheet tempat skrip)"></div>
         <div><label class="lbl" for="sheetTab">Nama Tab/Sheet</label><input id="sheetTab" type="text" autocomplete="off" spellcheck="false" placeholder="Hasil"></div>
       </div>
       <div class="row">
@@ -1228,7 +1239,12 @@ $('#testSheet').addEventListener('click',async()=>{
   m.textContent='Menghubungi Google…';
   try{const j=await sheetPost({ping:true,test:true});m.textContent=j.sheet?'Tersambung ke "'+j.sheet+'" (Tab target: '+((cfg.sheetTab||'Hasil').trim()||'Hasil')+'). Baris uji ditulis di tab Tes.':'Kata sandi benar, tetapi skrip di Google masih versi lama. Perbarui kode.gs lalu buat New deployment.'}catch(e){m.textContent='Gagal: '+(e.message||'tidak tersambung')}});
 
-/* ---------- mulai ---------- */
+/* ---------- PWA & mulai ---------- */
+if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});
+$('#installBtn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true});
+window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('Aplikasi terpasang di perangkat')});
 loadSamples();
 window.__ljk={featureFrom,resample,blur,countHoles,dilate,buildGrid,rotateImg,loadImage,toGray,adaptive,components,findBoxes,processFile,classifyG,cfg,records,readPatch,get userTpl(){return userTpl}};
 show(keyCountN()>=cfg.nPG?'scan':'key');
