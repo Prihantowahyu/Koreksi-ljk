@@ -65,7 +65,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brandin .sub{font-size:11.5px;opacity:.75;display:block}
 .icon-btn{width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .15s}
 .icon-btn:hover{background:rgba(255,255,255,.16)}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:4px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding-block:4px}
+.tab .sm{display:none}
+@media (max-width:440px){.tab .lg{display:none}.tab .sm{display:inline}}
+#hasilSeg{position:sticky;top:calc(env(safe-area-inset-top,0px) + var(--topH,104px));z-index:25;background:var(--bg);margin-top:8px;padding:8px 0 6px}
+#hasilSeg button{min-height:42px}
+#hasilSeg .cnt{font:600 11.5px var(--font-mono);background:var(--accent-soft);color:var(--accent);padding:1px 7px;border-radius:99px;margin-left:4px}
+.tab{line-height:1.2;text-align:center}
 .tab{border:0;background:none;color:var(--muted);min-height:46px;padding:6px 4px;border-radius:8px;font-family:var(--font-display);font-weight:700;font-size:12.5px;position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:color .15s,background .15s}
 .tab:hover{color:var(--fg);background:var(--surface-2)}
 .tab[aria-selected="true"]{color:var(--accent);background:var(--accent-soft)}
@@ -211,7 +217,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
   body.print-ia{background:#fff;color:#000;padding:0}
   body.print-ia::before{display:none}
   body.print-ia .top,body.print-ia .fab,body.print-ia #toast,body.print-ia .footer-card,body.print-ia .scrim,body.print-ia .ia-noprint{display:none!important}
-  body.print-ia #v-rec>*:not(#iaWrap){display:none!important}
+  body.print-ia #v-rec>*:not(#iaWrap),body.print-ia #hasilSeg{display:none!important}
   body.print-ia .tw{overflow:visible}body.print-ia table{min-width:0}body.print-ia th,body.print-ia td{white-space:normal}
 }
 
@@ -281,8 +287,7 @@ body.man-mode .fab{display:none}
   <div class="wrap"><nav class="tabs" id="tabs" aria-label="Langkah koreksi">
     <button class="tab" data-view="key" aria-selected="true">1. Kunci</button>
     <button class="tab" data-view="scan" aria-selected="false">2. Pindai</button>
-    <button class="tab" data-view="rev" aria-selected="false">3. Koreksi<span class="n" id="nDoubt" hidden></span></button>
-    <button class="tab" data-view="rec" aria-selected="false">4. Rekap</button>
+    <button class="tab" data-view="rev" aria-selected="false">3. <span class="lg">Koreksi &amp; Rekap</span><span class="sm">Hasil</span><span class="n" id="nDoubt" hidden></span></button>
   </nav></div>
 </header>
 
@@ -487,10 +492,14 @@ body.man-mode .fab{display:none}
     </div>
   </section>
 
-  <!-- 3 KOREKSI -->
+  <!-- 3 KOREKSI & REKAP (satu tab, dua tampilan) -->
+  <div class="seg" id="hasilSeg" role="group" aria-label="Pilih tampilan" hidden>
+    <button type="button" data-sub="rev" aria-pressed="true">Koreksi</button>
+    <button type="button" data-sub="rec" aria-pressed="false">Rekap <span class="cnt" id="segCnt">0</span></button>
+  </div>
   <section class="view" id="v-rev" hidden></section>
 
-  <!-- 4 REKAP -->
+  <!-- REKAP -->
   <section class="view" id="v-rec" hidden></section>
 
   <!-- PANDUAN CEPAT -->
@@ -500,8 +509,8 @@ body.man-mode .fab{display:none}
       <ol class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
         <li><b>Isi Kunci (Tab 1)</b> — Ketik kunci <code>A–E</code> (1–40) atau ketuk kotak, lalu cek jumlah soal &amp; bobot.</li>
         <li><b>Pindai LJK (Tab 2)</b> — Foto langsung (HP) atau pilih/tarik banyak file sekaligus (HP/Laptop). Pastikan tegak, terang, dan seluruh kotak masuk foto. Atau pilih <b>⌨️ Ketik Manual</b>: ketik jawaban PG siswa berurutan (A–E, atau 1–5 di numpad) lalu tekan <b>Enter</b>, tanpa klik, skor essay juga bisa diketik di form yang sama.</li>
-        <li><b>Cek &amp; Simpan (Tab 3)</b> — Pastikan Nama/No/Mapel/Kelas benar, periksa kotak bertanda <b style="color:var(--warn)">?</b>, isi skor essay (jika ada), lalu klik <b>Selesai &amp; Simpan</b>.</li>
-        <li><b>Ekspor Rekap (Tab 4)</b> — Lihat nilai &amp; ketuntasan, lalu klik <b>Unduh CSV</b>, <b>Salin untuk Excel</b>, atau <b>Kirim ke Sheet</b>.</li>
+        <li><b>Cek &amp; Simpan (Tab 3 → Koreksi)</b> — Pastikan Nama/No/Mapel/Kelas benar, periksa kotak bertanda <b style="color:var(--warn)">?</b>, isi skor essay (jika ada), lalu klik <b>Selesai &amp; Simpan</b>.</li>
+        <li><b>Ekspor Rekap (Tab 3 → Rekap)</b> — Lihat nilai &amp; ketuntasan, lalu klik <b>Unduh CSV</b>, <b>Salin untuk Excel</b>, atau <b>Kirim ke Sheet</b>.</li>
       </ol>
     </div>
 
@@ -996,16 +1005,20 @@ function scoreOf(r){
 const doubtCount=r=>r.mem?r.mem.flags.slice(0,cfg.nPG).filter(Boolean).length:0;
 
 /* ---------- tampilan: tab ---------- */
-let lastView='key';
+let lastView='key',lastHasil=null;
 function show(v){
   closeEd();
   if(v!=='guide')lastView=v;
-  view=v;$$('.view').forEach(e=>e.hidden=e.id!=='v-'+v);$$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===v)));
+  view=v;$$('.view').forEach(e=>e.hidden=e.id!=='v-'+v);$$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===(v==='rec'?'rev':v))));
+  {const hs=(v==='rev'||v==='rec');if(hs)lastHasil=v;const sg=$('#hasilSeg');sg.hidden=!hs;$$('#hasilSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sub===v)))}
   if(v==='key')renderKey();if(v==='scan')renderScan();if(v==='rev')renderReview();if(v==='rec')renderRecap();
   document.body.classList.toggle('man-mode',v==='scan'&&cfg.scanMode==='manual');
   badge();window.scrollTo(0,0)}
-function badge(){const n=records.reduce((a,r)=>a+doubtCount(r),0),e=$('#nDoubt');e.hidden=!n;e.textContent=n}
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.view)});
+function badge(){const n=records.reduce((a,r)=>a+doubtCount(r),0),e=$('#nDoubt');e.hidden=!n;e.textContent=n;const sc=$('#segCnt');if(sc)sc.textContent=records.length}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;let v=b.dataset.view;
+  if(v==='rev'){v=lastHasil||(records.length&&records.every(r=>r.done)?'rec':'rev')}
+  show(v)});
+$('#hasilSeg').addEventListener('click',e=>{const b=e.target.closest('button[data-sub]');if(b)show(b.dataset.sub)});
 $('#guideBtn').addEventListener('click',()=>show(view==='guide'?lastView:'guide'));
 $('#v-guide').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 ['#v-key','#v-scan'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)}));
@@ -1112,7 +1125,7 @@ async function handleFilesRun(files){
   if(cfg.sheetUrl&&okN){
     sendRecords(unsent())
       .then(()=>{lastSend={ok:true,msg:'Hasil pindai terkirim pukul '+stamp()+'.'};toast('Hasil pindai terkirim ke Sheet')})
-      .catch(e=>{lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(e.message||'tidak tersambung')};toast('Belum terkirim: '+(e.message||'tidak tersambung')+'. Coba lagi dari tab Rekap.',7000)});
+      .catch(e=>{lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(e.message||'tidak tersambung')};toast('Belum terkirim: '+(e.message||'tidak tersambung')+'. Coba lagi dari bagian Rekap.',7000)});
   }
   if(okN===1&&files.length===1){cur=records.findIndex(r=>r.id===lastId);show('rev')}else renderScan()}
 ['fCam','fGal'].forEach(id=>$('#'+id).addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';handleFiles(f)}));
@@ -2690,5 +2703,15 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 })();
 </script>
 <!-- ===== Akhir kunci Google Sheets ===== -->
+
+<script>
+(function(){
+  var top=document.querySelector('.top');if(!top)return;
+  function set(){document.documentElement.style.setProperty('--topH',top.offsetHeight+'px')}
+  set();window.addEventListener('resize',set);window.addEventListener('load',set);
+  if(window.ResizeObserver)new ResizeObserver(set).observe(top);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(set);
+})();
+</script>
 </body>
 </html>
