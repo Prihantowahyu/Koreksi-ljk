@@ -194,6 +194,27 @@ td button{border:0;background:none;padding:0;text-align:left;font-weight:700;col
 .dist-fill.bad{background:var(--bad)}
 textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:var(--surface-2);border:1.5px solid var(--line);border-radius:var(--radius-sm);padding:10px}
 
+/* analisis butir soal */
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.ia-dist{display:grid;gap:6px}.ia-dist .dist-row{grid-template-columns:92px 1fr 36px}
+.ia-rec{margin:6px 0 0;padding-left:20px;display:grid;gap:6px;font-size:13.5px}
+.ia-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.ia-ctl label{font-size:12.5px;font-weight:600;display:grid;gap:4px}
+.ia-o{display:inline-flex;align-items:baseline;gap:3px;margin-right:9px;font:600 12px var(--font-mono);color:var(--muted)}
+.ia-o b{font-weight:600;color:var(--fg)}.ia-o.k,.ia-o.k b{color:var(--ok);font-weight:800}
+.ia-qs{display:grid;gap:10px;margin-top:12px}
+.ia-q{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface-2);break-inside:avoid}
+.ia-qh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:8px;font-size:13px}
+.ia-opt{display:grid;grid-template-columns:34px 1fr 82px auto auto;gap:4px 10px;align-items:center;font-size:12.5px;padding:3px 0}
+@media (max-width:560px){.ia-opt{grid-template-columns:34px 1fr 82px}.ia-opt .hint,.ia-opt .tag{grid-column:2/-1;justify-self:start}}
+.ia-method{display:grid;gap:8px;margin-top:10px;font-size:13px}
+@media print{
+  body.print-ia{background:#fff;color:#000;padding:0}
+  body.print-ia::before{display:none}
+  body.print-ia .top,body.print-ia .fab,body.print-ia #toast,body.print-ia .footer-card,body.print-ia .scrim,body.print-ia .ia-noprint{display:none!important}
+  body.print-ia #v-rec>*:not(#iaWrap){display:none!important}
+  body.print-ia .tw{overflow:visible}body.print-ia table{min-width:0}body.print-ia th,body.print-ia td{white-space:normal}
+}
+
 /* editor bawah */
 .scrim{position:fixed;inset:0;background:rgba(15,23,42,.6);backdrop-filter:blur(2px);z-index:50}
 .ed{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface);border-top:2px solid var(--accent);border-radius:16px 16px 0 0;padding-top:14px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.28)}
@@ -292,6 +313,8 @@ body.man-mode .fab{display:none}
         <div><label class="lbl" for="nEssay">Jumlah soal essay</label><input id="nEssay" type="number" inputmode="numeric" min="0" max="10"></div>
         <div><label class="lbl" for="maxEssay">Skor maks tiap essay</label><input id="maxEssay" type="number" inputmode="decimal" min="1" max="100"></div>
         <div><label class="lbl" for="kkm">KKM Ketuntasan</label><input id="kkm" type="number" inputmode="numeric" min="0" max="100"></div>
+        <div><label class="lbl" for="semester">Semester</label><select id="semester"><option value="">(kosong)</option><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></div>
+        <div><label class="lbl" for="tahun">Tahun ajaran</label><input id="tahun" type="text" autocomplete="off" spellcheck="false" placeholder="2026/2027"></div>
       </div>
       <p class="hint" id="wHint"></p>
     </div>
@@ -441,7 +464,7 @@ body.man-mode .fab{display:none}
       <ul class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
         <li><b>Google Sheets Otomatis (Tab 1)</b> — Klik <b>Salin Kode kode.gs</b> di Tab 1 → tempel di <i>Extensions → Apps Script</i> → <i>Deploy Web App (Anyone)</i> (cukup 1x). Selanjutnya cukup ganti link Spreadsheet &amp; nama Tab sesuka hati.</li>
         <li><b>Deteksi Identitas OCR+OMR (Tab 1)</b> — Centang untuk baca Nama, No Peserta, Mapel &amp; Kelas otomatis (butuh internet saat pertama kali memuat).</li>
-        <li><b>KKM &amp; Analisis Soal (Tab 1 &amp; 4)</b> — Atur KKM untuk melihat grafik distribusi nilai, ketuntasan, dan soal paling banyak salah.</li>
+        <li><b>KKM &amp; Analisis Soal (Tab 1 &amp; 4)</b> — Atur KKM untuk melihat distribusi nilai dan ketuntasan. Di bawahnya ada analisis butir soal lengkap: tingkat kesukaran, daya beda, validitas, pengecoh, reliabilitas KR-20, keputusan tiap soal, serta ekspor CSV dan cetak.</li>
         <li><b>Pintasan Laptop</b> — <i>Drag &amp; drop</i> banyak foto di Tab 2; tekan tombol <code>A–E</code> atau <code>Spasi</code> di editor huruf Tab 3.</li>
       </ul>
       <div class="row">
@@ -962,7 +985,7 @@ function renderKey(){
   const showN=Math.max(40,cfg.nPG);
   $('#keyGrid').innerHTML=cfg.key.slice(0,showN).map((k,q)=>`<button type="button" class="kc ${k?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k||'kosong'}"><i>${q+1}</i>${k}</button>`).join('');
   const kt=$('#keyText');if(document.activeElement!==kt){let s=cfg.key.map(k=>k||'-').join('');kt.value=s.replace(/-+$/,'')}
-  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#kkm').value=cfg.kkm??75;$('#sens').value=cfg.sens;$('#autoOcr').checked=cfg.autoOcr!==false;
+  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#kkm').value=cfg.kkm??75;$('#semester').value=cfg.semester||'';if(document.activeElement!==$('#tahun'))$('#tahun').value=cfg.tahun||'';$('#sens').value=cfg.sens;$('#autoOcr').checked=cfg.autoOcr!==false;
   if(document.activeElement!==$('#sheetUrl'))$('#sheetUrl').value=cfg.sheetUrl||'';
   if(document.activeElement!==$('#sheetPw'))$('#sheetPw').value=cfg.sheetPw||'';
   if(document.activeElement!==$('#sheetTarget'))$('#sheetTarget').value=cfg.sheetTarget||'';
@@ -1291,7 +1314,6 @@ function renderRecap(){
   const mean=vals.reduce((a,b)=>a+b,0)/vals.length,med=median(vals),kkm=Number(cfg.kkm??75);
   const tuntas=vals.filter(v=>v>=kkm).length,pctTuntas=tuntas/vals.length*100;
   const b85=vals.filter(v=>v>=85).length,b75=vals.filter(v=>v>=75&&v<85).length,b60=vals.filter(v=>v>=60&&v<75).length,b0=vals.filter(v=>v<60).length;
-  const hard=hardest();
   const q=recFilter.trim().toLowerCase();
   const filtered=records.map((r,i)=>({r,i,s:sc[i]})).filter(({r})=>!q||[r.name,r.no,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q)));
   root.innerHTML=`<div class="strip">Rekap Kelas <span class="cnt">${records.length} LJK</span></div>
@@ -1324,7 +1346,159 @@ function renderRecap(){
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
     <button class="btn warn sm" type="button" id="clearAll">Hapus semua rekap</button>
   </div>
-  ${hard.length?`<div class="strip">Analisis Butir Soal (Paling Banyak Salah)</div><div class="panel">${hard.map(h=>`<p><b class="mono">No ${h.q+1}</b> · <b>${fmt(h.pct)}%</b> salah · kunci <b class="mono">${cfg.key[h.q]}</b>${h.top?` · pengecoh terbanyak <b class="mono">${h.top}</b>`:''}</p>`).join('')}</div>`:''}`}
+  ${iaHTML()}`}
+/* ---------- analisis butir soal lengkap ---------- */
+let iaSort='no',iaFilter='all',iaOpt='auto',iaOpen=false;
+const f2=n=>n==null||!isFinite(n)?'–':Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const T05=[12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228];
+function rCrit(N){const df=N-2;if(df<1)return 1;let t;if(df<=10)t=T05[df-1];else{const z=1.96;t=z+(z**3+z)/(4*df)+(5*z**5+16*z**3+3*z)/(96*df*df)}return t/Math.sqrt(df+t*t)}
+const catP=p=>p<0.30?'Sukar':p<=0.70?'Sedang':'Mudah';
+const catD=d=>d>=0.40?'Sangat baik':d>=0.30?'Baik':d>=0.20?'Cukup':d>=0?'Jelek':'Negatif';
+const catR=r=>r==null?'–':r>=0.80?'Sangat tinggi':r>=0.60?'Tinggi':r>=0.40?'Cukup':r>=0.20?'Rendah':'Sangat rendah';
+function itemAnalysis(){
+  const n=cfg.nPG,N=records.length,qs=[];
+  for(let q=0;q<n;q++)if(LET.includes(cfg.key[q]))qs.push(q);
+  if(N<2||!qs.length)return{N,k:qs.length,items:[]};
+  const tot=records.map(r=>qs.reduce((a,q)=>a+(r.answers[q]===cfg.key[q]?1:0),0));
+  const mean=tot.reduce((a,b)=>a+b,0)/N,vr=tot.reduce((a,b)=>a+(b-mean)**2,0)/N,sd=Math.sqrt(vr);
+  const order=tot.map((_,i)=>i).sort((a,b)=>tot[b]-tot[a]);
+  const g=Math.max(1,Math.round(N*0.27)),up=new Set(order.slice(0,g)),lo=new Set(order.slice(N-g));
+  let mx=3;const bump=l=>{const i=LET.indexOf(l);if(i>mx)mx=i};
+  let mxKey=3;qs.forEach(q=>{const i=LET.indexOf(cfg.key[q]);if(i>mxKey)mxKey=i;bump(cfg.key[q]);records.forEach(r=>bump(r.answers[q]))});
+  const nOpt=Math.max(iaOpt==='auto'?mx+1:+iaOpt,mxKey+1),opts=LET.slice(0,nOpt),rCr=rCrit(N);
+  const items=qs.map(q=>{
+    const key=cfg.key[q],cnt={},cu={},cl={};opts.forEach(o=>{cnt[o]=0;cu[o]=0;cl[o]=0});
+    let blank=0,sumP=0;
+    records.forEach((r,i)=>{const a=r.answers[q];
+      if(opts.includes(a)){cnt[a]++;if(up.has(i))cu[a]++;if(lo.has(i))cl[a]++}else blank++;
+      if(a===key)sumP+=tot[i]});
+    const nc=cnt[key],p=nc/N,db=(cu[key]-cl[key])/g;
+    let r=null;if(sd>0&&nc>0&&nc<N)r=((sumP/nc)-mean)/sd*Math.sqrt(p/(1-p));
+    const valid=r!=null&&r>rCr;
+    const dist=opts.filter(o=>o!==key).map(o=>{const pc=cnt[o]/N;let st;
+      if(cnt[o]===0)st='Tidak dipilih';else if(pc<0.05)st='Kurang berfungsi';else if(cu[o]>cl[o])st='Menarik kelompok atas';else st='Berfungsi';
+      return{o,n:cnt[o],pc,u:cu[o],l:cl[o],st,ok:st==='Berfungsi'}});
+    const nFunc=dist.filter(d=>d.ok).length;
+    const keyChk=dist.some(d=>d.n>nc&&d.u>cu[key]);
+    const why=[];let dec='Diterima';
+    if(db<0){dec='Ditolak';why.push('Daya beda negatif')}
+    else if(db<0.20){dec='Direvisi';why.push('Daya beda jelek')}
+    else if(db<0.30){dec='Direvisi';why.push('Daya beda cukup, perlu perbaikan')}
+    if(p<0.15){if(dec==='Diterima')dec='Direvisi';why.push('Terlalu sukar')}
+    if(p>0.90){if(dec==='Diterima')dec='Direvisi';why.push('Terlalu mudah')}
+    if(keyChk){if(dec==='Diterima')dec='Direvisi';why.push('Kunci perlu dicek (pengecoh lebih banyak dipilih kelompok atas)')}
+    if(dist.length&&nFunc<dist.length/2){if(dec==='Diterima')dec='Direvisi';why.push('Pengecoh kurang berfungsi')}
+    const att=dist.filter(d=>d.st==='Menarik kelompok atas').map(d=>d.o);
+    if(att.length)why.push('Pengecoh '+att.join(', ')+' menarik kelompok atas');
+    return{q,key,cnt,cu,cl,blank,p,db,r,valid,dist,nFunc,keyChk,dec,why,cp:catP(p),cd:catD(db)}});
+  const k=qs.length,sumpq=items.reduce((a,i)=>a+i.p*(1-i.p),0);
+  const kr=vr>0&&k>1?k/(k-1)*(1-sumpq/vr):null,sem=kr!=null?sd*Math.sqrt(Math.max(0,1-kr)):null;
+  return{N,k,g,mean,sd,kr,sem,rCr,opts,items,meanP:items.reduce((a,i)=>a+i.p,0)/k}}
+function essayAnalysis(){
+  const E=cfg.nEssay,mx=Number(cfg.maxEssay)||0;if(!E||!mx)return[];
+  const sc=records.map(scoreOf),out=[];
+  for(let i=0;i<E;i++){
+    const rows=[];records.forEach((r,j)=>{if(r.essay[i]!=null&&r.essay[i]!=='')rows.push({v:Number(r.essay[i]),t:sc[j].nilai})});
+    const n=rows.length;if(n<2){out.push({i,n});continue}
+    const m=rows.reduce((a,b)=>a+b.v,0)/n,sd=Math.sqrt(rows.reduce((a,b)=>a+(b.v-m)**2,0)/n);
+    const ord=rows.slice().sort((a,b)=>b.t-a.t),g=Math.max(1,Math.round(n*0.27));
+    const mu=ord.slice(0,g).reduce((a,b)=>a+b.v,0)/g,ml=ord.slice(n-g).reduce((a,b)=>a+b.v,0)/g;
+    const p=m/mx,db=(mu-ml)/mx;
+    out.push({i,n,m,sd,p,db,min:Math.min(...rows.map(x=>x.v)),max:Math.max(...rows.map(x=>x.v)),zero:rows.filter(x=>x.v===0).length,cp:catP(p),cd:catD(db)})}
+  return out}
+const decCls=d=>d==='Diterima'?'ok':d==='Ditolak'?'bad':'';
+function iaTable(){
+  const A=itemAnalysis();
+  const head=['No','Kunci',...A.opts.map(o=>'Dipilih '+o),'Kosong/ganda','P (tingkat kesukaran)','Kategori kesukaran','Daya beda','Kategori daya beda','r pbis','r tabel 5%','Validitas','Pengecoh berfungsi','Keputusan','Catatan'];
+  const rows=A.items.map(i=>[i.q+1,i.key,...A.opts.map(o=>i.cnt[o]),i.blank,f2(i.p),i.cp,f2(i.db),i.cd,f2(i.r),f2(A.rCr),i.r==null?'–':i.valid?'Valid':'Tidak valid',i.nFunc+'/'+i.dist.length,i.dec,i.why.join('; ')]);
+  if(A.items.length)rows.push([],['Jumlah peserta',A.N],['Jumlah soal PG',A.k],['Rata-rata skor',f2(A.mean)],['Simpangan baku',f2(A.sd)],['Reliabilitas KR-20',f2(A.kr),catR(A.kr)],['SEM',f2(A.sem)],['Rata-rata P',f2(A.meanP)]);
+  return{head,rows}}
+function iaHTML(){
+  const A=itemAnalysis(),E=essayAnalysis();
+  const uq=k=>[...new Set(records.map(r=>r[k]).filter(Boolean))].join(', ');
+  const head=`<div class="strip">Analisis Butir Soal <span class="cnt">${A.N} peserta · ${A.k} soal PG</span></div>`;
+  if(!A.k)return`<div id="iaWrap">${head}<div class="panel"><p>Kunci jawaban PG belum diisi, jadi butir soal belum bisa dianalisis. Isi kunci di tab pertama.</p></div></div>`;
+  if(A.N<2)return`<div id="iaWrap">${head}<div class="panel"><p>Analisis butir soal membutuhkan minimal 2 LJK. Tambahkan LJK lain agar analisis bisa dihitung.</p></div></div>`;
+  const it=A.items,L=it.length,cnt=f=>it.filter(f).length,lst=a=>a.map(i=>i.q+1).join(', ');
+  const bar=(label,n,cls)=>`<div class="dist-row"><span>${label}</span><div class="dist-bar"><div class="dist-fill ${cls}" style="width:${n/L*100}%"></div></div><span class="mono">${n}</span></div>`;
+  const nValid=cnt(i=>i.valid),nT=cnt(i=>i.dec==='Diterima'),nR=cnt(i=>i.dec==='Direvisi'),nX=cnt(i=>i.dec==='Ditolak');
+  const dead=it.reduce((a,i)=>a+i.dist.filter(d=>!d.ok&&d.st!=='Menarik kelompok atas').length,0),allD=it.reduce((a,i)=>a+i.dist.length,0);
+  const rec=[];
+  rec.push(A.kr==null?'Reliabilitas (KR-20) belum bisa dihitung karena semua peserta bernilai sama.':`Reliabilitas tes (KR-20) <b>${f2(A.kr)}</b> tergolong <b>${catR(A.kr).toLowerCase()}</b>${A.kr<0.60?'. Pertimbangkan menambah jumlah soal atau memperbaiki butir berdaya beda rendah.':'.'}`);
+  rec.push(`<b>${nT}</b> soal diterima, <b>${nR}</b> perlu direvisi, <b>${nX}</b> sebaiknya dibuang atau ditulis ulang.`);
+  const xs=it.filter(i=>i.dec==='Ditolak'),rs=it.filter(i=>i.dec==='Direvisi'),ks=it.filter(i=>i.keyChk),es=it.filter(i=>i.p>0.90),hs=it.filter(i=>i.p<0.15);
+  if(xs.length)rec.push(`Soal <b class="mono">${lst(xs)}</b>: daya beda negatif, siswa kelompok bawah justru lebih banyak menjawab benar. Buang atau tulis ulang.`);
+  if(ks.length)rec.push(`Periksa kembali kunci jawaban soal <b class="mono">${lst(ks)}</b>: ada pengecoh yang lebih banyak dipilih kelompok atas.`);
+  if(rs.length)rec.push(`Soal <b class="mono">${lst(rs)}</b> perlu perbaikan (lihat kolom Catatan pada tabel).`);
+  if(es.length)rec.push(`Soal terlalu mudah (P &gt; 0,90): <b class="mono">${lst(es)}</b>.`);
+  if(hs.length)rec.push(`Soal terlalu sukar (P &lt; 0,15): <b class="mono">${lst(hs)}</b>. Cek apakah materi belum diajarkan atau soal ambigu.`);
+  if(allD)rec.push(`Pengecoh yang tidak berfungsi: <b>${dead}</b> dari ${allD} (${fmt(dead/allD*100)}%). Pengecoh baik dipilih minimal 5% peserta, lebih banyak oleh kelompok bawah.`);
+  let rows=it.filter(i=>iaFilter==='all'||(iaFilter==='terima'&&i.dec==='Diterima')||(iaFilter==='revisi'&&i.dec==='Direvisi')||(iaFilter==='tolak'&&i.dec==='Ditolak')||(iaFilter==='invalid'&&!i.valid));
+  const S={no:(a,b)=>a.q-b.q,sulit:(a,b)=>a.p-b.p,mudah:(a,b)=>b.p-a.p,db:(a,b)=>a.db-b.db,r:(a,b)=>(a.r??-9)-(b.r??-9)};
+  rows=rows.slice().sort(S[iaSort]||S.no);
+  const o=(v,t,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${t}</option>`;
+  const seb=i=>A.opts.map(x=>`<span class="ia-o${x===i.key?' k':''}">${x}<b>${i.cnt[x]}</b></span>`).join('')+(i.blank?`<span class="ia-o">∅<b>${i.blank}</b></span>`:'');
+  const stTag=s=>`<span class="tag ${s==='Berfungsi'?'ok':(s==='Tidak dipilih'||s==='Menarik kelompok atas')?'bad':''}">${s}</span>`;
+  const tbl=`<div class="tw"><table><thead><tr><th class="num">No</th><th>Kunci</th><th>Sebaran jawaban</th><th class="num">P</th><th>Kesukaran</th><th class="num">DB</th><th>Daya beda</th><th class="num">r pbis</th><th>Validitas</th><th>Keputusan</th><th>Catatan</th></tr></thead><tbody>${rows.length?rows.map(i=>`<tr><td class="num"><b>${i.q+1}</b></td><td class="mono"><b>${i.key}</b></td><td>${seb(i)}</td><td class="num">${f2(i.p)}</td><td>${i.cp}</td><td class="num">${f2(i.db)}</td><td>${i.cd}</td><td class="num">${f2(i.r)}</td><td>${i.r==null?'–':i.valid?'<span class="tag ok">Valid</span>':'<span class="tag bad">Tidak</span>'}</td><td><span class="tag ${decCls(i.dec)}">${i.dec}</span></td><td style="white-space:normal;min-width:180px;font-size:12px;color:var(--muted)">${esc(i.why.join('; ')||'–')}</td></tr>`).join(''):`<tr><td colspan="11" style="text-align:center;color:var(--muted)">Tidak ada soal pada filter ini.</td></tr>`}</tbody></table></div>`;
+  const det=rows.map(i=>`<div class="ia-q"><div class="ia-qh"><b class="mono">No ${i.q+1}</b><span>kunci <b class="mono">${i.key}</b> · P ${f2(i.p)} · DB ${f2(i.db)}</span><span class="tag ${decCls(i.dec)}">${i.dec}</span></div>${A.opts.map(x=>{const isK=x===i.key,d=i.dist.find(z=>z.o===x),pc=i.cnt[x]/A.N*100;
+    return`<div class="ia-opt"><b class="mono">${x}${isK?' ✓':''}</b><div class="dist-bar"><div class="dist-fill ${isK?'ok':d&&d.ok?'':'bad'}" style="width:${pc}%"></div></div><span class="mono">${i.cnt[x]} (${fmt(pc)}%)</span><span class="hint mono">atas ${i.cu[x]} · bawah ${i.cl[x]}</span>${isK?'<span class="tag ok">Kunci</span>':stTag(d.st)}</div>`}).join('')}${i.blank?`<div class="hint" style="margin-top:4px">Kosong/ganda: ${i.blank}</div>`:''}</div>`).join('');
+  const essay=E.length?`<div class="strip">Analisis Butir Essay <span class="cnt">${E.length} soal</span></div><div class="panel"><div class="tw"><table><thead><tr><th class="num">No</th><th class="num">Dinilai</th><th class="num">Rata-rata</th><th class="num">Min–Maks</th><th class="num">SD</th><th class="num">P</th><th>Kesukaran</th><th class="num">DB</th><th>Daya beda</th><th class="num">Skor 0</th></tr></thead><tbody>${E.map(e=>e.m==null?`<tr><td class="num"><b>${e.i+1}</b></td><td class="num">${e.n}</td><td colspan="8" style="color:var(--muted)">Belum cukup data (minimal 2 LJK sudah dinilai).</td></tr>`:`<tr><td class="num"><b>${e.i+1}</b></td><td class="num">${e.n}</td><td class="num">${f2(e.m)}</td><td class="num">${fmt(e.min)}–${fmt(e.max)}</td><td class="num">${f2(e.sd)}</td><td class="num">${f2(e.p)}</td><td>${e.cp}</td><td class="num">${f2(e.db)}</td><td>${e.cd}</td><td class="num">${e.zero}</td></tr>`).join('')}</tbody></table></div><p class="hint">P essay = rata-rata skor ÷ skor maksimum (${cfg.maxEssay}). DB essay = (rata-rata kelompok atas − kelompok bawah) ÷ skor maksimum, kelompok dibentuk dari nilai akhir.</p></div>`:'';
+  return`<div id="iaWrap">${head}<div class="panel">
+    <p class="hint">${[uq('mapel')&&'Mapel: '+esc(uq('mapel')),uq('kelas')&&'Kelas: '+esc(uq('kelas')),'Kelompok atas/bawah: '+A.g+' peserta (27%)','Opsi pilihan: '+A.opts[0]+'–'+A.opts[A.opts.length-1]].filter(Boolean).join(' · ')}</p>
+    ${A.N<30?`<p class="note">Peserta baru ${A.N} orang. Hasil analisis bersifat indikatif; untuk keputusan butir yang stabil disarankan minimal 30 peserta.</p>`:''}
+    <div class="stats">
+      <div><b>${f2(A.kr)}</b><span>Reliabilitas KR-20 (${catR(A.kr)})</span></div>
+      <div><b>${f2(A.mean)}</b><span>Rata-rata skor (dari ${A.k})</span></div>
+      <div><b>${f2(A.sd)}</b><span>Simpangan baku</span></div>
+      <div><b>${f2(A.sem)}</b><span>SEM</span></div>
+      <div><b>${f2(A.meanP)}</b><span>Rata-rata P (${catP(A.meanP)})</span></div>
+      <div><b>${nValid}/${L}</b><span>Valid (r pbis &gt; ${f2(A.rCr)})</span></div>
+    </div>
+    <div class="ia-dist"><b class="lbl">Tingkat kesukaran</b>${bar('Sukar',cnt(i=>i.cp==='Sukar'),'warn')}${bar('Sedang',cnt(i=>i.cp==='Sedang'),'ok')}${bar('Mudah',cnt(i=>i.cp==='Mudah'),'')}</div>
+    <div class="ia-dist"><b class="lbl">Daya beda</b>${bar('Sangat baik',cnt(i=>i.cd==='Sangat baik'),'ok')}${bar('Baik',cnt(i=>i.cd==='Baik'),'ok')}${bar('Cukup',cnt(i=>i.cd==='Cukup'),'')}${bar('Jelek',cnt(i=>i.cd==='Jelek'),'warn')}${bar('Negatif',cnt(i=>i.cd==='Negatif'),'bad')}</div>
+    <div class="ia-dist"><b class="lbl">Keputusan butir</b>${bar('Diterima',nT,'ok')}${bar('Direvisi',nR,'warn')}${bar('Ditolak',nX,'bad')}</div>
+    <div><b class="lbl">Kesimpulan &amp; rekomendasi</b><ul class="ia-rec">${rec.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+  </div>
+  <div class="strip">Tabel Analisis per Butir PG <span class="cnt">${rows.length}/${L} soal</span></div><div class="panel">
+    <div class="row ia-noprint ia-ctl">
+      <label>Urutkan <select id="iaSort">${o('no','Nomor soal',iaSort)}${o('sulit','Tersukar dulu',iaSort)}${o('mudah','Termudah dulu',iaSort)}${o('db','Daya beda terendah',iaSort)}${o('r','r pbis terendah',iaSort)}</select></label>
+      <label>Tampilkan <select id="iaFilter">${o('all','Semua soal',iaFilter)}${o('terima','Diterima',iaFilter)}${o('revisi','Direvisi',iaFilter)}${o('tolak','Ditolak',iaFilter)}${o('invalid','Tidak valid',iaFilter)}</select></label>
+      <label>Jumlah opsi <select id="iaOpt">${o('auto','Otomatis',iaOpt)}${o('4','4 (A–D)',iaOpt)}${o('5','5 (A–E)',iaOpt)}</select></label>
+    </div>
+    ${tbl}
+    <p class="hint">Sebaran jawaban: huruf tebal hijau = kunci, ∅ = kosong atau ganda. P = proporsi menjawab benar, DB = daya beda, r pbis = korelasi point-biserial dengan skor total.</p>
+    <div class="row ia-noprint"><button class="btn" type="button" id="iaCsv">Unduh CSV Analisis</button><button class="btn ghost" type="button" id="iaCopy">Salin untuk Excel</button><button class="btn ghost" type="button" id="iaPrint">Cetak / Simpan PDF</button></div>
+    <textarea class="tsv" id="iaTsv" readonly hidden aria-label="Tabel analisis, pilih semua lalu salin"></textarea>
+    <details id="iaDet" ${iaOpen?'open':''}><summary style="cursor:pointer;font-weight:700;font-size:13.5px;color:var(--accent)">Analisis pengecoh (distraktor) per soal</summary><div class="ia-qs">${det||'<p class="hint">Tidak ada soal pada filter ini.</p>'}</div></details>
+    <details class="ia-noprint"><summary style="cursor:pointer;font-weight:700;font-size:13.5px;color:var(--accent)">Rumus &amp; kriteria yang dipakai</summary><div class="ia-method">
+      <p><b>Tingkat kesukaran</b>: P = B ÷ N. Sukar &lt; 0,30 · Sedang 0,30–0,70 · Mudah &gt; 0,70.</p>
+      <p><b>Daya beda</b>: DB = (BA − BB) ÷ n, kelompok atas dan bawah masing-masing 27% peserta berdasarkan skor total PG. Sangat baik ≥ 0,40 · Baik 0,30–0,39 · Cukup 0,20–0,29 · Jelek 0–0,19 · Negatif &lt; 0.</p>
+      <p><b>Validitas butir</b>: korelasi point-biserial r pbis = (Mp − Mt) ÷ SD × √(p ÷ q), dibandingkan dengan r tabel taraf 5% (db = N − 2). Valid bila r pbis &gt; r tabel.</p>
+      <p><b>Pengecoh</b>: berfungsi bila dipilih minimal 5% peserta dan tidak lebih banyak dipilih kelompok atas daripada kelompok bawah.</p>
+      <p><b>Reliabilitas</b>: KR-20 = k ÷ (k−1) × (1 − Σpq ÷ s²). Sangat tinggi ≥ 0,80 · Tinggi 0,60–0,79 · Cukup 0,40–0,59 · Rendah 0,20–0,39 · Sangat rendah &lt; 0,20. SEM = SD × √(1 − KR-20).</p>
+      <p><b>Keputusan</b>: Ditolak bila daya beda negatif. Direvisi bila daya beda &lt; 0,30, soal terlalu sukar (P &lt; 0,15) atau terlalu mudah (P &gt; 0,90), kunci diragukan, atau pengecoh kurang berfungsi. Selain itu Diterima.</p>
+    </div></details>
+  </div>${essay}</div>`}
+$('#v-rec').addEventListener('change',e=>{const id=e.target.id;if(id!=='iaSort'&&id!=='iaFilter'&&id!=='iaOpt')return;
+  if(id==='iaSort')iaSort=e.target.value;else if(id==='iaFilter')iaFilter=e.target.value;else iaOpt=e.target.value;
+  const y=window.scrollY;renderRecap();window.scrollTo(0,y)});
+$('#v-rec').addEventListener('toggle',e=>{if(e.target.id==='iaDet')iaOpen=e.target.open},true);
+$('#v-rec').addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.closest('#iaPrint')){const d=$('#iaDet'),was=d?d.open:false;if(d)d.open=true;document.body.classList.add('print-ia');
+    const done=()=>{document.body.classList.remove('print-ia');if(d)d.open=was;window.removeEventListener('afterprint',done)};
+    window.addEventListener('afterprint',done);setTimeout(()=>window.print(),80);return}
+  const csvB=t.closest('#iaCsv'),cpB=t.closest('#iaCopy');if(!csvB&&!cpB)return;
+  const{head,rows}=iaTable();if(!rows.length){toast('Belum ada data untuk dianalisis');return}
+  if(cpB){const txt=[head,...rows].map(r=>r.join('\t')).join('\n');let ok=false;
+    try{await navigator.clipboard.writeText(txt);ok=true}catch(err){}
+    if(ok)toast('Tersalin. Tempel di Excel atau Google Sheets.');else{const ta=$('#iaTsv');ta.value=txt;ta.hidden=false;ta.focus();ta.select();toast('Pilih semua teks di kotak lalu salin.')}return}
+  const sep=(1.5).toLocaleString().includes(',')?';':',',q=v=>{v=String(v);if(/^[=+@]|^-(?=[^\s\d])/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+  const csv='\uFEFF'+[head,...rows].map(r=>r.map(q).join(sep)).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='analisis-butir-soal-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);toast('File CSV analisis diunduh')});
+
 $('#v-rec').addEventListener('input',e=>{if(e.target.id==='recSearch'){recFilter=e.target.value;renderRecap();const inp=$('#recSearch');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}});
 $('#v-rec').addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(!c)return;if(c.checked)sel.add(c.dataset.sel);else sel.delete(c.dataset.sel);renderRecap()});
 function armBtn(b,label){if(b.dataset.arm)return true;b.dataset.arm='1';const old=b.textContent;b.textContent=label;b.classList.add('warn');
@@ -1351,8 +1525,8 @@ $('#v-rec').addEventListener('click',async e=>{
 
 /* ---------- Google Sheets Fleksibel ---------- */
 const sheetCols=()=>Math.max(40,cfg.nPG);
-const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
-function rowOf(r){const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
+const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Semester','Tahun Ajaran','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir','KKM','Ketuntasan',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
+function rowOf(r){if(r.sem==null){r.sem=cfg.semester||'';r.ta=cfg.tahun||'';r.kkmS=Number(cfg.kkm??75)}const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',r.sem,r.ta,s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),r.kkmS,(s.complete?(s.nilai>=r.kkmS?'Tuntas':'Belum tuntas'):'Sementara'),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
 async function sheetPost(body){
   const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||'',ss:sheetId(),tab:(cfg.sheetTab||'Hasil').trim()||'Hasil'},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
@@ -1378,6 +1552,8 @@ $('#sheetTarget').addEventListener('change',e=>{
   const before=sheetId();cfg.sheetTarget=e.target.value.trim();saveCfg();renderPresets();
   if(cfg.sheetTarget&&!sheetId()){toast('Alamat spreadsheet tidak dikenali. Tempel URL lengkapnya dari browser.',5000);return}
   if(sheetId()!==before){records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs();toast('Target spreadsheet diganti. LJK siap dikirim ke tujuan baru.',4000)}});
+$('#semester').addEventListener('change',e=>{cfg.semester=e.target.value;saveCfg()});
+$('#tahun').addEventListener('input',e=>{cfg.tahun=e.target.value.trim();saveCfg()});
 $('#sheetTab').addEventListener('input',e=>{cfg.sheetTab=e.target.value;saveCfg();renderPresets()});
 $('#addPreset').addEventListener('click',()=>{
   const id=sheetId(),tab=(cfg.sheetTab||'Hasil').trim()||'Hasil';
