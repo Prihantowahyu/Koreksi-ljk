@@ -17,7 +17,7 @@
 <style>
 :root{
   --font-display:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;
-  --font-body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-dydy:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   --bg:#F1F5F9; --surface:#FFFFFF; --surface-2:#F8FAFC;
   --fg:#0F172A; --muted:#64748B; --line:#CBD5E1; --line-soft:#E2E8F0;
@@ -1263,6 +1263,37 @@ window.__ljk={featureFrom,resample,blur,countHoles,dilate,buildGrid,rotateImg,lo
 show(keyCountN()>=cfg.nPG?'scan':'key');
 })();
 </script>
+
+
+<!-- ===== Tombol Pindai Melayang ===== -->
+<style>
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:35;display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:0 20px 0 16px;border:0;border-radius:99px;background:var(--accent);color:var(--accent-fg);font-family:var(--font-display);font-weight:800;font-size:15px;letter-spacing:.02em;cursor:pointer;box-shadow:0 6px 20px rgba(37,99,235,.4),0 2px 6px rgba(0,0,0,.25);transition:transform .12s,background .15s;touch-action:manipulation}
+.fab:hover{background:var(--accent-hover)}
+.fab:active{transform:scale(.94)}
+.fab svg{flex:none}
+@media (max-width:400px){.fab{padding:0 16px 0 14px;font-size:14px}}
+</style>
+
+<button class="fab" id="fabScan" type="button" aria-label="Pindai LJK lagi">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+  <span>Pindai</span>
+</button>
+
+<script>
+(function(){
+  var fab=document.getElementById('fabScan');
+  var guide=document.getElementById('v-guide');
+  if(!fab||!guide)return;
+  function sync(){fab.hidden=!guide.hidden}
+  new MutationObserver(sync).observe(guide,{attributes:true,attributeFilter:['hidden']});
+  sync();
+  fab.addEventListener('click',function(){
+    var touch=window.matchMedia('(pointer:coarse)').matches;
+    document.getElementById(touch?'fCam':'fGal').click();
+  });
+})();
+</script>
+<!-- ===== Akhir tombol pindai melayang ===== -->
 
 </body>
 </html>
