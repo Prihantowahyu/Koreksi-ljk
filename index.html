@@ -216,7 +216,10 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
       </div>
       <div><b>KOREKSI LJK</b><span class="sub">Otomatis · HP &amp; Laptop · Individu / Massal</span></div>
     </div>
-    <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema terang/gelap" aria-label="Ganti tema">🌓</button>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="icon-btn" id="guideBtn" type="button" title="Panduan penggunaan" aria-label="Panduan" style="width:auto;padding:0 10px;font-size:12.5px;font-weight:700;gap:5px;display:inline-flex;align-items:center">❓ Panduan</button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Ganti tema terang/gelap" aria-label="Ganti tema">🌓</button>
+    </div>
   </div></div>
   <div class="wrap"><nav class="tabs" id="tabs" aria-label="Langkah koreksi">
     <button class="tab" data-view="key" aria-selected="true">1. Kunci</button>
@@ -328,6 +331,33 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 
   <!-- 4 REKAP -->
   <section class="view" id="v-rec" hidden></section>
+
+  <!-- PANDUAN CEPAT -->
+  <section class="view" id="v-guide" hidden>
+    <div class="strip">Wajib Dikerjakan <span class="cnt">4 Langkah Inti</span></div>
+    <div class="panel">
+      <ol class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
+        <li><b>Isi Kunci (Tab 1)</b> — Ketik kunci <code>A–E</code> (1–40) atau ketuk kotak, lalu cek jumlah soal &amp; bobot.</li>
+        <li><b>Pindai LJK (Tab 2)</b> — Foto langsung (HP) atau pilih/tarik banyak file sekaligus (HP/Laptop). Pastikan tegak, terang, dan seluruh kotak masuk foto.</li>
+        <li><b>Cek &amp; Simpan (Tab 3)</b> — Pastikan Nama/No/Mapel/Kelas benar, periksa kotak bertanda <b style="color:var(--warn)">?</b>, isi skor essay (jika ada), lalu klik <b>Selesai &amp; Simpan</b>.</li>
+        <li><b>Ekspor Rekap (Tab 4)</b> — Lihat nilai &amp; ketuntasan, lalu klik <b>Unduh CSV</b>, <b>Salin untuk Excel</b>, atau <b>Kirim ke Sheet</b>.</li>
+      </ol>
+    </div>
+
+    <div class="strip">Opsional <span class="cnt">Fitur Tambahan</span></div>
+    <div class="panel">
+      <ul class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
+        <li><b>Google Sheets Otomatis (Tab 1)</b> — Pasang <code>kode.gs</code> (Deploy → Web App → <i>Anyone</i>), isi URL &amp; sandi. Bisa simpan banyak target Spreadsheet &amp; ganti tab kapan saja.</li>
+        <li><b>Deteksi Identitas OCR+OMR (Tab 1)</b> — Centang untuk baca Nama, No Peserta, Mapel &amp; Kelas otomatis (butuh internet saat pertama kali memuat).</li>
+        <li><b>KKM &amp; Analisis Soal (Tab 1 &amp; 4)</b> — Atur KKM untuk melihat grafik distribusi nilai, ketuntasan, dan soal paling banyak salah.</li>
+        <li><b>Pintasan Laptop</b> — <i>Drag &amp; drop</i> banyak foto di Tab 2; tekan tombol <code>A–E</code> atau <code>Spasi</code> di editor huruf Tab 3.</li>
+      </ul>
+      <div class="row">
+        <button class="btn" type="button" data-go="key">Mulai di 1. Kunci</button>
+        <button class="btn ghost" type="button" data-go="scan">Langsung ke 2. Pindai</button>
+      </div>
+    </div>
+  </section>
 </main>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -737,12 +767,16 @@ function scoreOf(r){
 const doubtCount=r=>r.mem?r.mem.flags.slice(0,cfg.nPG).filter(Boolean).length:0;
 
 /* ---------- tampilan: tab ---------- */
+let lastView='key';
 function show(v){
+  if(v!=='guide')lastView=v;
   view=v;$$('.view').forEach(e=>e.hidden=e.id!=='v-'+v);$$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===v)));
   if(v==='key')renderKey();if(v==='scan')renderScan();if(v==='rev')renderReview();if(v==='rec')renderRecap();
   badge();window.scrollTo(0,0)}
 function badge(){const n=records.reduce((a,r)=>a+doubtCount(r),0),e=$('#nDoubt');e.hidden=!n;e.textContent=n}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.view)});
+$('#guideBtn').addEventListener('click',()=>show(view==='guide'?lastView:'guide'));
+$('#v-guide').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
 
 /* ---------- 1 kunci & pengaturan ---------- */
 function keyCountN(){return cfg.key.slice(0,cfg.nPG).filter(Boolean).length}
