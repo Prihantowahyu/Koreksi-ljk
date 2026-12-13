@@ -294,6 +294,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
       </div>
       <div class="row">
         <button class="btn ghost sm" id="addPreset" type="button">+ Simpan ke Daftar Spreadsheet</button>
+        <a class="btn ghost sm" id="openSsBtn" target="_blank" rel="noopener" hidden>↗️ Buka Spreadsheet</a>
         <button class="btn sm" id="testSheet" type="button">Tes Sambungan</button>
       </div>
       <p class="hint" id="sheetMsg" role="status"></p>
@@ -327,13 +328,14 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
       <button class="btn ghost sm" id="resetTrain" type="button">Hapus latihan huruf</button>
     </div>
     <p class="hint" style="margin-top:16px">Pengaturan dan rekap tersimpan otomatis di browser ini. Foto diproses lokal di perangkat Anda.</p>
+    <div style="margin-top:14px"><button class="btn big" type="button" data-go="scan" style="width:100%">Lanjut ke 2. Pindai →</button></div>
   </section>
 
   <!-- 2 PINDAI -->
   <section class="view" id="v-scan" hidden>
     <div class="strip">Pindai LJK (Individu atau Banyak Sekaligus)</div>
     <div class="panel">
-      <p class="note" id="keyWarn" hidden>Kunci jawaban belum lengkap. Foto tetap bisa dipindai, nilai akan otomatis terhitung setelah kunci diisi.</p>
+      <p class="note" id="keyWarn" hidden>Kunci jawaban belum lengkap. Foto tetap bisa dipindai, nilai akan otomatis terhitung setelah kunci diisi. <button class="btn ghost sm" type="button" data-go="key" style="margin-left:6px;min-height:30px;padding:2px 10px;font-size:12.5px">Isi Kunci</button></p>
       <div class="dropzone" id="dropzone">
         <p style="font-weight:700;font-size:15px">Seret &amp; lepas foto LJK ke sini (Laptop)</p>
         <p class="hint" style="margin-top:4px">atau gunakan tombol di bawah untuk HP &amp; Laptop — bisa pilih 1 atau puluhan foto sekaligus</p>
@@ -856,6 +858,7 @@ function badge(){const n=records.reduce((a,r)=>a+doubtCount(r),0),e=$('#nDoubt')
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.view)});
 $('#guideBtn').addEventListener('click',()=>show(view==='guide'?lastView:'guide'));
 $('#v-guide').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)});
+['#v-key','#v-scan'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)}));
 
 /* ---------- 1 kunci & pengaturan ---------- */
 function keyCountN(){return cfg.key.slice(0,cfg.nPG).filter(Boolean).length}
@@ -863,6 +866,7 @@ function renderPresets(){
   const wrap=$('#ssPresetsWrap'),list=$('#ssPresets'),curId=sheetId();
   const activeTab=(cfg.sheetTab||'Hasil').trim()||'Hasil';
   $('#ssBadge').textContent=cfg.sheetUrl?(curId?`Target: ${curId.slice(0,8)}… (${activeTab})`:`Sheet Skrip (${activeTab})`):'Belum diatur';
+  const openBtn=$('#openSsBtn');if(openBtn){if(curId){openBtn.hidden=false;openBtn.href='https://docs.google.com/spreadsheets/d/'+curId+'/edit'}else{openBtn.hidden=true}}
   if(!cfg.presets||!cfg.presets.length){wrap.hidden=true;return}
   wrap.hidden=false;
   list.innerHTML=cfg.presets.map((p,i)=>{
@@ -1100,7 +1104,7 @@ function renderRecap(){
     <div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Mapel / Kelas</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th></tr></thead><tbody>${filtered.map(({r,i,s})=>{
       const mk=[r.mapel,r.kelas].filter(Boolean).join(' · ');
       return`<tr><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.no?`<div class="hint mono" style="font-size:11px">${esc(r.no)}</div>`:''}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&!r.sent?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td></tr>`}).join('')}</tbody></table></div>
-    <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn">Unduh CSV</button></div>
+    <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}${sheetId()?`<a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${sheetId()}/edit" target="_blank" rel="noopener">↗️ Buka Spreadsheet</a>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn">Unduh CSV</button></div>
     ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'info')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Target: '+(sheetId()||'Sheet Skrip')+' · Tab: '+((cfg.sheetTab||'Hasil').trim()||'Hasil'))}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
     <button class="btn warn sm" type="button" id="clearAll">Hapus semua rekap</button>
