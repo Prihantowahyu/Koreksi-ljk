@@ -102,7 +102,7 @@ label.btn:focus-within{outline:2.5px solid var(--accent);outline-offset:2px}
 .pill.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad)}
 
 /* kunci */
-.keygrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,auto);grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.keygrid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(5,auto);grid-auto-columns:minmax(38px,1fr);gap:6px;overflow-x:auto;padding-bottom:4px}
 @media (max-width:480px){.keygrid{gap:4px}}
 .kc{position:relative;min-height:48px;padding:0;border:1.5px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:pointer;display:grid;place-items:center;font:700 17px var(--font-mono);transition:all .12s}
 .kc:hover{border-color:var(--accent)}
@@ -235,7 +235,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     <div class="strip">Kunci Pilihan Ganda <span class="cnt" id="keyCount">0/40</span></div>
     <div class="panel">
       <div>
-        <label class="lbl" for="keyText">Ketik kunci berurutan (nomor 1–40)</label>
+        <label class="lbl" for="keyText">Ketik kunci berurutan (nomor 1–100)</label>
         <div class="row" style="align-items:center">
           <input id="keyText" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="contoh: BCADEABCDEBCADEA…" style="flex:1 1 260px">
           <button class="btn ghost sm" id="clearKey" type="button" style="flex:0 0 auto">Kosongkan</button>
@@ -251,7 +251,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     <div class="strip">Penilaian &amp; KKM</div>
     <div class="panel">
       <div class="fields">
-        <div><label class="lbl" for="nPG">Jumlah soal PG</label><input id="nPG" type="number" inputmode="numeric" min="1" max="40"></div>
+        <div><label class="lbl" for="nPG">Jumlah soal PG</label><input id="nPG" type="number" inputmode="numeric" min="1" max="100"></div>
         <div><label class="lbl" for="wPG">Bobot PG (%)</label><input id="wPG" type="number" inputmode="numeric" min="0" max="100"></div>
         <div><label class="lbl" for="nEssay">Jumlah soal essay</label><input id="nEssay" type="number" inputmode="numeric" min="0" max="10"></div>
         <div><label class="lbl" for="maxEssay">Skor maks tiap essay</label><input id="maxEssay" type="number" inputmode="decimal" min="1" max="100"></div>
@@ -280,6 +280,18 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
         <label class="lbl">Daftar Spreadsheet Tersimpan (ketuk untuk pindah target)</label>
         <div class="ss-list" id="ssPresets"></div>
       </div>
+      <details>
+        <summary style="cursor:pointer;font-weight:600;font-size:13px;color:var(--accent)">Setup pertama kali? Klik untuk salin kode.gs (cukup 1x)</summary>
+        <div style="margin-top:10px;display:grid;gap:8px">
+          <ol class="tips" style="color:var(--fg)">
+            <li>Buka Google Sheets → <b>Extensions → Apps Script</b>, hapus isi lama, lalu tempel kode di bawah.</li>
+            <li>Klik <b>Deploy → New deployment → Web app</b> (<i>Who has access: Anyone</i>), lalu salin URL-nya ke kolom di atas.</li>
+            <li>Setelah itu, untuk pindah ke Spreadsheet lain cukup ganti <b>URL Spreadsheet Tujuan</b> di atas tanpa perlu buka Apps Script lagi.</li>
+          </ol>
+          <div><button class="btn ghost sm" id="copyGsBtn" type="button">📋 Salin Kode kode.gs</button></div>
+          <textarea class="tsv" id="gsBox" readonly hidden aria-label="Kode kode.gs"></textarea>
+        </div>
+      </details>
     </div>
 
     <div class="strip">Deteksi Otomatis &amp; Pembacaan Huruf</div>
@@ -347,7 +359,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     <div class="strip">Opsional <span class="cnt">Fitur Tambahan</span></div>
     <div class="panel">
       <ul class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
-        <li><b>Google Sheets Otomatis (Tab 1)</b> — Pasang <code>kode.gs</code> (Deploy → Web App → <i>Anyone</i>), isi URL &amp; sandi. Bisa simpan banyak target Spreadsheet &amp; ganti tab kapan saja.</li>
+        <li><b>Google Sheets Otomatis (Tab 1)</b> — Klik <b>Salin Kode kode.gs</b> di Tab 1 → tempel di <i>Extensions → Apps Script</i> → <i>Deploy Web App (Anyone)</i> (cukup 1x). Selanjutnya cukup ganti link Spreadsheet &amp; nama Tab sesuka hati.</li>
         <li><b>Deteksi Identitas OCR+OMR (Tab 1)</b> — Centang untuk baca Nama, No Peserta, Mapel &amp; Kelas otomatis (butuh internet saat pertama kali memuat).</li>
         <li><b>KKM &amp; Analisis Soal (Tab 1 &amp; 4)</b> — Atur KKM untuk melihat grafik distribusi nilai, ketuntasan, dan soal paling banyak salah.</li>
         <li><b>Pintasan Laptop</b> — <i>Drag &amp; drop</i> banyak foto di Tab 2; tekan tombol <code>A–E</code> atau <code>Spasi</code> di editor huruf Tab 3.</li>
@@ -359,6 +371,9 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     </div>
   </section>
 </main>
+<footer class="wrap" style="margin-top:24px;padding-top:14px;border-top:1px solid var(--line-soft);text-align:center;color:var(--muted);font-size:12.5px">
+  Koreksi LJK · <b>Created By Wahyu Prihanto</b>
+</footer>
 
 <div class="scrim" id="scrim" hidden></div>
 <div class="ed" id="ed" role="dialog" aria-modal="true" aria-label="Periksa jawaban" hidden>
@@ -376,14 +391,16 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=8,ROWS=5,NQ=40,MAXD=2000,LET=['A','B','C','D','E'];
+const MAXQ=100,MAXD=2000,LET=['A','B','C','D','E'];
 const SENS={strict:{m:.09,d:.34},normal:{m:.05,d:.42},loose:{m:.025,d:.55}};
 
 /* ---------- penyimpanan & tema ---------- */
 const LS='ljk1.';
 const store={get(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v))}catch(e){}}};
-let cfg=Object.assign({key:Array(NQ).fill(''),nPG:40,wPG:60,nEssay:5,maxEssay:10,kkm:75,sens:'normal',autoOcr:true,sheetTab:'Hasil',presets:[]},store.get('cfg',{}));
-if(!Array.isArray(cfg.key)||cfg.key.length!==NQ)cfg.key=Array(NQ).fill('');
+let cfg=Object.assign({key:Array(MAXQ).fill(''),nPG:40,wPG:60,nEssay:5,maxEssay:10,kkm:75,sens:'normal',autoOcr:true,sheetTab:'Hasil',presets:[]},store.get('cfg',{}));
+if(!Array.isArray(cfg.key))cfg.key=Array(MAXQ).fill('');
+while(cfg.key.length<MAXQ)cfg.key.push('');
+if(cfg.key.length>MAXQ)cfg.key.length=MAXQ;
 if(!Array.isArray(cfg.presets))cfg.presets=[];
 let records=store.get('records',[]).map(r=>Object.assign({mapel:'',kelas:'',essay:Array(10).fill(null)},r,{mem:null}));
 let samples=store.get('samples2',[]);
@@ -436,7 +453,7 @@ function components(bin,w,h,minCnt){
 function findBoxes(bin,lab,comps,w,h){
   const md=Math.max(w,h);
   const cand=comps.filter(c=>{
-    if(c.w<.014*md||c.h<.014*md||c.w>.08*md||c.h>.08*md)return false;
+    if(c.w<.011*md||c.h<.011*md||c.w>.09*md||c.h>.09*md)return false;
     const ar=c.w/c.h;if(ar<.6||ar>2.2)return false
     const fill=c.cnt/(c.w*c.h);if(fill>.55||fill<.06)return false
     // bingkai tertutup: setiap sisi punya tinta
@@ -466,48 +483,50 @@ function fitH(pts){
 const unit=(x,y)=>{const l=Math.hypot(x,y)||1;return[x/l,y/l]};
 function buildGrid(fb){
   const{sel,mw,mh}=fb;
-  if(sel.length<20)throw fail(`Hanya ${sel.length} kotak jawaban yang terdeteksi (seharusnya 40). Foto ulang dengan seluruh kotak terlihat jelas dan terang.`);
+  if(sel.length<8)throw fail(`Hanya ${sel.length} kotak jawaban yang terdeteksi. Foto ulang dengan seluruh kotak terlihat jelas dan terang.`);
   const angs=[];
   for(const a of sel){let bd=1e18,bb=null;for(const b of sel){if(a===b)continue;const d=(b.cx-a.cx)**2+(b.cy-a.cy)**2;if(d<bd){bd=d;bb=b}}
     if(bb){let dx=bb.cx-a.cx,dy=bb.cy-a.cy;if(dy<0){dx=-dx;dy=-dy}const an=Math.atan2(dx,dy);if(Math.abs(an)<.8)angs.push(an)}}
-  if(angs.length<5)throw fail('Susunan kotak tidak terbaca. Foto ulang dengan posisi LJK tegak.');
+  if(angs.length<4)throw fail('Susunan kotak tidak terbaca. Foto ulang dengan posisi LJK tegak.');
   const th=median(angs),cs=Math.cos(th),sn=Math.sin(th);
   sel.forEach(b=>{b.U=b.cx*cs-b.cy*sn;b.V=b.cx*sn+b.cy*cs});
-  {const mv=median(sel.map(b=>b.V)),keep=sel.filter(b=>Math.abs(b.V-mv)<3.4*mh);sel.length=0;keep.forEach(b=>sel.push(b))}
+  {const mv=median(sel.map(b=>b.V)),keep=sel.filter(b=>Math.abs(b.V-mv)<8*mh);if(keep.length>=8){sel.length=0;keep.forEach(b=>sel.push(b))}}
   const arr=sel.slice().sort((a,b)=>a.U-b.U),cols=[];let cc=[arr[0]];
-  for(let i=1;i<arr.length;i++){if(arr[i].U-arr[i-1].U>.8*mw){cols.push(cc);cc=[]}cc.push(arr[i])}
+  for(let i=1;i<arr.length;i++){if(arr[i].U-arr[i-1].U>.75*mw){cols.push(cc);cc=[]}cc.push(arr[i])}
   cols.push(cc);
-  const good=cols.length===COLS?cols:cols.filter(c=>c.length>=2);
-  if(good.length!==COLS)throw fail(`Terdeteksi ${good.length} kolom kotak (seharusnya 8). Pastikan seluruh area JAWABAN masuk di foto dan LJK tidak miring lebih dari sekitar 20 derajat.`,{info:cols.map(c=>c.length+'@'+Math.round(c[0].U)).join(' ')});
+  const good=cols.filter(c=>c.length>=2);
+  if(good.length<2||good.length>15)throw fail(`Terdeteksi ${good.length} kolom kotak. Pastikan seluruh area JAWABAN masuk di foto dan LJK tidak miring lebih dari sekitar 20 derajat.`,{info:cols.map(c=>c.length+'@'+Math.round(c[0].U)).join(' ')});
+  const detCols=good.length;
   good.forEach(col=>col.sort((a,b)=>a.V-b.V));
   const diffs=[];good.forEach(col=>{for(let i=1;i<col.length;i++)diffs.push(col[i].V-col[i-1].V)});
-  if(diffs.length<4)throw fail('Terlalu banyak kotak yang tidak terdeteksi. Foto ulang dengan cahaya lebih merata.');
-  diffs.sort((a,b)=>a-b);const d0=diffs[Math.floor(diffs.length*.25)],pitch=median(diffs.filter(d=>d>=.8*d0&&d<=1.25*d0));
+  if(diffs.length<3)throw fail('Terlalu banyak kotak yang tidak terdeteksi. Foto ulang dengan cahaya lebih merata.');
+  diffs.sort((a,b)=>a-b);const d0=diffs[Math.floor(diffs.length*.25)],pitch=median(diffs.filter(d=>d>=.75*d0&&d<=1.3*d0))||d0;
   good.forEach((col,ci)=>{col.ci=ci;col[0].rel=0;for(let i=1;i<col.length;i++)col[i].rel=col[i-1].rel+Math.max(1,Math.round((col[i].V-col[i-1].V)/pitch));col.span=col[col.length-1].rel});
-  if(good.some(c=>c.span>ROWS-1))throw fail('Susunan kotak tidak konsisten. Foto ulang dengan LJK tegak dan rata.');
-  const anch=good.filter(c=>c.span===ROWS-1).map(c=>({u:c.reduce((a,b)=>a+b.U,0)/c.length,v:c[0].V}));
-  if(!anch.length)throw fail('Terlalu banyak kotak yang tidak terdeteksi. Foto ulang dengan cahaya lebih merata.');
+  const maxSpan=Math.max(...good.map(c=>c.span));
+  const detRows=maxSpan+1;
+  if(detRows<2||detRows>25||detCols*detRows>MAXQ)throw fail('Susunan kotak tidak konsisten ('+detCols+'×'+detRows+'). Foto ulang dengan LJK tegak dan rata.');
+  const anch=good.filter(c=>c.span===maxSpan).map(c=>({u:c.reduce((a,b)=>a+b.U,0)/c.length,v:c[0].V}));
   let va=anch.reduce((a,b)=>a+b.v,0)/anch.length,vb=0;
   if(anch.length>=2){const mu=anch.reduce((a,b)=>a+b.u,0)/anch.length,sxx=anch.reduce((a,b)=>a+(b.u-mu)**2,0);if(sxx>1){vb=anch.reduce((a,b)=>a+(b.u-mu)*(b.v-va),0)/sxx;va=va-vb*mu}}
   else va-=vb*anch[0].u;
   const pts=[];
-  good.forEach(col=>{let bs=0,bc=1e18;for(let st=0;st<=ROWS-1-col.span;st++){let c=0;for(const b of col)c+=Math.abs(b.V-(va+vb*b.U+(st+b.rel)*pitch));if(c<bc){bc=c;bs=st}}
+  good.forEach(col=>{let bs=0,bc=1e18;for(let st=0;st<=detRows-1-col.span;st++){let c=0;for(const b of col)c+=Math.abs(b.V-(va+vb*b.U+(st+b.rel)*pitch));if(c<bc){bc=c;bs=st}}
     col.forEach(b=>pts.push({c:col.ci,r:bs+b.rel,x:b.cx,y:b.cy}))});
-  if(pts.length<12)throw fail('Terlalu banyak kotak yang tidak terdeteksi. Foto ulang dengan cahaya lebih merata.');
+  if(pts.length<6)throw fail('Terlalu banyak kotak yang tidak terdeteksi. Foto ulang dengan cahaya lebih merata.');
   let Hm=fitH(pts);const used=new Set(),slots=[];
-  for(let c=0;c<COLS;c++)for(let r=0;r<ROWS;r++){
+  for(let c=0;c<detCols;c++)for(let r=0;r<detRows;r++){
     const[px,py]=Hm(c,r);let bd=1e18,bb=null;
     for(const b of sel){if(used.has(b))continue;const d=Math.hypot(b.cx-px,b.cy-py);if(d<bd){bd=d;bb=b}}
-    if(bb&&bd<.6*mh){used.add(bb);slots.push({q:c*ROWS+r,c,r,cx:bb.cx,cy:bb.cy,est:false})}
-    else slots.push({q:c*ROWS+r,c,r,cx:px,cy:py,est:true})}
-  const found=slots.filter(s=>!s.est).length;
-  if(found<20)throw fail(`Hanya ${found} dari 40 kotak yang terdeteksi jelas. Foto ulang dengan cahaya lebih terang dan tanpa bayangan.`);
+    if(bb&&bd<.65*mh){used.add(bb);slots.push({q:c*detRows+r,c,r,cx:bb.cx,cy:bb.cy,est:false})}
+    else slots.push({q:c*detRows+r,c,r,cx:px,cy:py,est:true})}
+  const detQ=detCols*detRows,found=slots.filter(s=>!s.est).length;
+  if(found<Math.max(6,Math.floor(detQ*.45)))throw fail(`Hanya ${found} dari ${detQ} kotak yang terdeteksi jelas. Foto ulang dengan cahaya lebih terang dan tanpa bayangan.`);
   Hm=fitH(slots.filter(s=>!s.est).map(s=>({c:s.c,r:s.r,x:s.cx,y:s.cy})));
   slots.forEach(s=>{if(s.est){const p=Hm(s.c,s.r);s.cx=p[0];s.cy=p[1]}
     const a=Hm(s.c-.5,s.r),b=Hm(s.c+.5,s.r),c=Hm(s.c,s.r-.5),d=Hm(s.c,s.r+.5);
     s.ex=unit(b[0]-a[0],b[1]-a[1]);s.ey=unit(d[0]-c[0],d[1]-c[1])});
   slots.sort((a,b)=>a.q-b.q);
-  return{Hm,slots,found,mw,mh}}
+  return{Hm,slots,found,mw,mh,cols:detCols,rows:detRows,nq:detQ}}
 function inkAround(bin,W,H,x,y,rad){let s=0,n=0;for(let j=-rad;j<=rad;j++)for(let i=-rad;i<=rad;i++){const xx=Math.round(x+i),yy=Math.round(y+j);if(xx<0||yy<0||xx>=W||yy>=H)continue;n++;s+=bin[yy*W+xx]}return n?s/n:0}
 function bandInk(bin,W,H,Hm,r){let s=0,n=0;for(let c=0;c<=7;c+=.25){const p=Hm(c,r);s+=inkAround(bin,W,H,p[0],p[1],3);n++}return s/n}
 function bil(g,W,H,x,y){x=Math.min(W-1.001,Math.max(0,x));y=Math.min(H-1.001,Math.max(0,y));const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*W+x0;
@@ -682,7 +701,26 @@ function detectKelasOMR(bin,w,h,Hm,mh){
   if(scores[0].v>0.25&&scores[0].v>scores[1].v*1.35)return scores[0].k;
   return '';
 }
-async function detectIdentity(im,bin,Hm,mh){
+async function detectIdentityGeneric(im,Hm,cols,rows){
+  let name='',no='',mapel='',kelas='';
+  if(!cfg.autoOcr)return{name,no,mapel,kelas};
+  try{
+    const worker=await getOcrWorker();
+    const cHdr=prepOcrCanvas(warpCrop(im.img,Hm,-0.8,cols-0.2,-Math.max(5.5,rows*1.4),-0.9,1000),1.6,false);
+    await worker.setParameters({tessedit_char_whitelist:'',tessedit_pageseg_mode:'6'});
+    const{data}=await worker.recognize(cHdr);
+    const lines=(data&&data.text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    for(const ln of lines){
+      const mN=ln.match(/(?:nama(?:\s*peserta)?)\s*[:\-]\s*(.+)/i);if(mN&&!name)name=mN[1].trim();
+      const mNo=ln.match(/(?:no(?:mor)?(?:\s*peserta|\s*ujian)?)\s*[:\-]\s*([A-Z0-9.\-\/ ]+)/i);if(mNo&&!no)no=mNo[1].trim();
+      const mMp=ln.match(/(?:mata\s*pelajaran|mapel)\s*[:\-]\s*(.+)/i);if(mMp&&!mapel)mapel=mMp[1].trim();
+      const mKl=ln.match(/(?:kelas)\s*[:\-]\s*(.+)/i);if(mKl&&!kelas)kelas=mKl[1].trim();
+    }
+  }catch(e){}
+  return{name,no,mapel,kelas};
+}
+async function detectIdentity(im,bin,Hm,mh,cols,rows){
+  if(cols!==8||rows!==5)return detectIdentityGeneric(im,Hm,cols,rows);
   const tingkat=detectKelasOMR(bin,im.w,im.h,Hm,mh);
   let name='',no='',mapel='',rombel='';
   if(cfg.autoOcr){
@@ -724,13 +762,13 @@ async function processImage(im){
   const cc=components(dilate(bin,w,h),w,h,30),fb=findBoxes(bin,cc.lab,cc.out,w,h);
   if(!fb)throw fail('Kotak jawaban tidak ditemukan. Pastikan seluruh area JAWABAN masuk di foto, cukup terang dan tidak buram.',{overlay:overlayURL(im,{})});
   let grid;try{grid=buildGrid(fb)}catch(e){e.overlay=overlayURL(im,{cands:fb.sel});throw e}
-  const{Hm,slots,mw,mh}=grid;
+  const{Hm,slots,mw,mh,cols,rows,nq}=grid;
   let inkL=0,inkR=0;for(const sl of slots){const dx=mw*.95,rr=Math.max(3,Math.round(mh*.22));
     inkL+=inkAround(bin,w,h,sl.cx-sl.ex[0]*dx,sl.cy-sl.ex[1]*dx,rr);inkR+=inkAround(bin,w,h,sl.cx+sl.ex[0]*dx,sl.cy+sl.ex[1]*dx,rr)}
-  window.__ori=(window.__ori||[]);window.__ori.push([(inkL/40).toFixed(3),(inkR/40).toFixed(3)]);
+  window.__ori=(window.__ori||[]);window.__ori.push([(inkL/slots.length).toFixed(3),(inkR/slots.length).toFixed(3)]);
   if(inkR>inkL*1.25+.4)throw fail('LJK di foto terbalik. Putar LJK supaya tulisan JAWABAN ada di atas kotak, lalu foto ulang.',{overlay:overlayURL(im,{slots,mw,mh}),upside:true});
   const ins=Math.max(3,Math.round(mh*.115)),pw=Math.round(mw-2*ins),ph=Math.round(mh-2*ins),th=SENS2[cfg.sens]||SENS2.normal;
-  const answers=Array(NQ).fill(''),patches=[],feats=[],flags=Array(NQ).fill(false),conf=[];
+  const answers=Array(Math.max(MAXQ,nq)).fill(''),patches=[],feats=[],flags=Array(Math.max(MAXQ,nq)).fill(false),conf=[];
   for(const s of slots){
     const p=samplePatch(g,w,h,s,pw,ph);patches[s.q]={w:pw,h:ph,d:p};
     const r=readPatch(p,pw,ph);let doubt=false;
@@ -739,13 +777,19 @@ async function processImage(im){
       doubt=(!cl.user&&(cl.votes<4||cl.margin<th.m))||r.comps>3||r.ink>.4||r.removed>.4}
     if(s.est)doubt=true;flags[s.q]=doubt;s.doubt=doubt}
   const overlay=overlayURL(im,{slots,mw,mh});
-  const header=warpCrop(im.img,Hm,-0.82,3.55,-7.55,-1.45,900).toDataURL('image/jpeg',.82);
-  const essay=warpCrop(im.img,Hm,-.8,7.6,4.9,26.4,1500).toDataURL('image/jpeg',.82);
-  const ident=await detectIdentity(im,bin,Hm,mh);
+  const isStd=(cols===8&&rows===5);
+  const header=isStd
+    ?warpCrop(im.img,Hm,-0.82,3.55,-7.55,-1.45,900).toDataURL('image/jpeg',.82)
+    :warpCrop(im.img,Hm,-0.8,cols-0.2,-Math.max(5.5,rows*1.4),-0.9,900).toDataURL('image/jpeg',.82);
+  const essay=isStd
+    ?warpCrop(im.img,Hm,-.8,7.6,4.9,26.4,1500).toDataURL('image/jpeg',.82)
+    :warpCrop(im.img,Hm,-.8,cols-.2,rows-.1,rows+18,1500).toDataURL('image/jpeg',.82);
+  const ident=await detectIdentity(im,bin,Hm,mh,cols,rows);
+  if(nq!==cfg.nPG){cfg.nPG=nq;saveCfg();toast(`Format LJK ${cols}×${rows} (${nq} soal) terdeteksi & disesuaikan`,4000)}
   const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     name:ident.name||('Siswa '+(records.length+1)),no:ident.no||'',mapel:ident.mapel||'',kelas:ident.kelas||'',
-    answers,essay:Array(10).fill(null),done:false,ts:Date.now(),
-    mem:{patches,feats,flags,overlay,header,essay,found:grid.found,slots}};
+    nq,cols,rows,answers,essay:Array(10).fill(null),done:false,ts:Date.now(),
+    mem:{patches,feats,flags,overlay,header,essay,found:grid.found,nq,cols,rows,slots}};
   return rec}
 
 async function processFile(file){
@@ -795,7 +839,8 @@ function renderPresets(){
 }
 function renderKey(){
   $('#keyCount').textContent=keyCountN()+'/'+cfg.nPG;
-  $('#keyGrid').innerHTML=cfg.key.map((k,q)=>`<button type="button" class="kc ${k?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k||'kosong'}"><i>${q+1}</i>${k}</button>`).join('');
+  const showN=Math.max(40,cfg.nPG);
+  $('#keyGrid').innerHTML=cfg.key.slice(0,showN).map((k,q)=>`<button type="button" class="kc ${k?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k||'kosong'}"><i>${q+1}</i>${k}</button>`).join('');
   const kt=$('#keyText');if(document.activeElement!==kt){let s=cfg.key.map(k=>k||'-').join('');kt.value=s.replace(/-+$/,'')}
   $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#kkm').value=cfg.kkm??75;$('#sens').value=cfg.sens;$('#autoOcr').checked=cfg.autoOcr!==false;
   if(document.activeElement!==$('#sheetUrl'))$('#sheetUrl').value=cfg.sheetUrl||'';
@@ -806,13 +851,14 @@ function renderKey(){
   $('#trainHint').textContent=samples.length?`${samples.length} contoh tulisan siswa sudah dipelajari dari koreksi Anda.`:'Setiap kali Anda memperbaiki satu huruf di tab Koreksi, aplikasi mempelajari gaya tulisan itu dan makin akurat.';
   renderPresets()}
 $('#keyGrid').addEventListener('click',e=>{const b=e.target.closest('.kc');if(!b)return;const q=+b.dataset.q,i=LET.indexOf(cfg.key[q]);cfg.key[q]=i>=4?'':LET[i+1];saveCfg();renderKey()});
-$('#clearKey').addEventListener('click',()=>{cfg.key=Array(NQ).fill('');saveCfg();renderKey();toast('Kunci dikosongkan')});
-$('#keyText').addEventListener('input',e=>{const s=e.target.value.toUpperCase(),k=Array(NQ).fill('');let n=0;
-  for(const ch of s){if(n>=NQ)break;if(LET.includes(ch))k[n++]=ch;else if('-._?'.includes(ch))n++}
+$('#clearKey').addEventListener('click',()=>{cfg.key=Array(MAXQ).fill('');saveCfg();renderKey();toast('Kunci dikosongkan')});
+$('#keyText').addEventListener('input',e=>{const s=e.target.value.toUpperCase(),k=Array(MAXQ).fill('');let n=0;
+  for(const ch of s){if(n>=MAXQ)break;if(LET.includes(ch))k[n++]=ch;else if('-._?'.includes(ch))n++}
   cfg.key=k;saveCfg();$('#keyCount').textContent=keyCountN()+'/'+cfg.nPG;
-  $('#keyGrid').innerHTML=cfg.key.map((k2,q)=>`<button type="button" class="kc ${k2?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k2||'kosong'}"><i>${q+1}</i>${k2}</button>`).join('')});
+  const showN=Math.max(40,cfg.nPG);
+  $('#keyGrid').innerHTML=cfg.key.slice(0,showN).map((k2,q)=>`<button type="button" class="kc ${k2?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k2||'kosong'}"><i>${q+1}</i>${k2}</button>`).join('')});
 const clamp=(v,a,b,d)=>{v=parseFloat(v);return isNaN(v)?d:Math.min(b,Math.max(a,v))};
-[['nPG',1,40,40],['wPG',0,100,60],['nEssay',0,10,5],['maxEssay',1,100,10],['kkm',0,100,75]].forEach(([id,a,b,d])=>{
+[['nPG',1,MAXQ,40],['wPG',0,100,60],['nEssay',0,10,5],['maxEssay',1,100,10],['kkm',0,100,75]].forEach(([id,a,b,d])=>{
   $('#'+id).addEventListener('input',e=>{if(e.target.value==='')return;cfg[id]=Math.round(clamp(e.target.value,a,b,d)*2)/2;if(id!=='maxEssay')cfg[id]=Math.round(cfg[id]);saveCfg();
     $('#keyCount').textContent=keyCountN()+'/'+cfg.nPG;$('#wHint').textContent=cfg.nEssay>0?`Nilai akhir = pilihan ganda ${cfg.wPG}% + essay ${100-cfg.wPG}%. KKM ketuntasan: ${cfg.kkm??75}.`:`Tanpa essay, nilai akhir hanya dari pilihan ganda. KKM ketuntasan: ${cfg.kkm??75}.`;
     $$('#keyGrid .kc').forEach((el,q)=>el.classList.toggle('off',q>=cfg.nPG))});
@@ -914,7 +960,7 @@ function renderReview(){
   <div class="strip">Pilihan Ganda <span class="cnt">${sc.ok}/${sc.n} benar</span></div>
   <div class="panel">
     ${keyCountN()<cfg.nPG?'<p class="note">Kunci jawaban belum lengkap, soal tanpa kunci dihitung salah. Lengkapi di tab Kunci.</p>':''}
-    ${m&&m.found<NQ?`<p class="note">${NQ-m.found} kotak tidak terdeteksi jelas dan posisinya diperkirakan. Periksa yang bertanda ?.</p>`:''}
+    ${m&&m.found<(m.nq||40)?`<p class="note">${(m.nq||40)-m.found} kotak tidak terdeteksi jelas dan posisinya diperkirakan. Periksa yang bertanda ?.</p>`:''}
     <div class="sum"><span><b>${fmt(sc.pg)}</b> skor PG</span><span>Salah ${sc.bad}</span><span>Kosong ${sc.blank}</span></div>
     ${dn?`<button class="btn" type="button" id="startQ">Cek ${dn} jawaban yang ragu</button>`:`<p class="note good">${m?'Semua huruf terbaca yakin. Ketuk kotak jika ingin mengubah.':'Ketuk kotak untuk mengubah jawaban.'}</p>`}
     <div class="legend"><span>✓ benar</span><span>✗ salah</span><span>– kosong</span><span>? ragu, perlu dicek</span></div>
@@ -1043,15 +1089,16 @@ $('#v-rec').addEventListener('click',async e=>{
   if(t.closest('#clearAll')){const b=t.closest('#clearAll');if(b.dataset.arm){records=[];cur=-1;log=[];saveRecs();badge();renderRecap()}else{b.dataset.arm='1';b.textContent='Ketuk lagi untuk menghapus semua';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Hapus semua rekap'}},3000)}}});
 
 /* ---------- Google Sheets Fleksibel ---------- */
-const HEAD=['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:NQ},(_,i)=>'J'+(i+1)),'Status'];
-function rowOf(r){const s=scoreOf(r);return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...r.answers.slice(0,NQ),(r.done&&s.complete)?'selesai':'draft']}
+const sheetCols=()=>Math.max(40,cfg.nPG);
+const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
+function rowOf(r){const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
 async function sheetPost(body){
   const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||'',ss:sheetId(),tab:(cfg.sheetTab||'Hasil').trim()||'Hasil'},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
   if(!j.ok)throw new Error(j.error||'Ditolak oleh skrip.');return j}
 async function sendRecords(list){
-  const keyRows=[['Soal',...Array.from({length:NQ},(_,i)=>i+1)],['Kunci',...cfg.key.slice(0,NQ)]];
-  await sheetPost({head:HEAD,rows:list.map(rowOf),key:keyRows});
+  const nc=sheetCols(),keyRows=[['Soal',...Array.from({length:nc},(_,i)=>i+1)],['Kunci',...cfg.key.slice(0,nc)]];
+  await sheetPost({head:getHead(),rows:list.map(rowOf),key:keyRows});
   const now=Date.now();list.forEach(r=>{r.sent=now;r.sentDone=!!r.done});saveRecs()}
 const unsent=()=>records.filter(r=>!r.sent||(r.done&&!r.sentDone));
 let lastSend=null;
@@ -1084,6 +1131,74 @@ $('#ssPresets').addEventListener('click',e=>{
     cfg.sheetTarget=p.url||p.id||'';cfg.sheetTab=p.tab||'Hasil';saveCfg();renderKey();
     if(changed){records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs()}
     toast('Pindah ke: '+p.name+' (Tab: '+cfg.sheetTab+')')}});
+const buildKodeGs=pw=>`// Skrip penerima data Koreksi LJK untuk Google Sheets.
+const PASSWORD = ${JSON.stringify(pw||'230587')};
+
+function doGet() {
+  return out({ ok: true, msg: 'Web App Koreksi LJK aktif.' });
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.pw !== PASSWORD) return out({ ok: false, error: 'Kata sandi salah.' });
+    const ss = targetSs_(d.ss);
+    if (d.test) {
+      const ts = sheet_(ss, 'Tes');
+      ts.appendRow([new Date(), 'uji sambungan dari aplikasi', ss.getName()]);
+      return out({ ok: true, sheet: ss.getName(), id: ss.getId() });
+    }
+    if (d.ping) return out({ ok: true, sheet: ss.getName(), id: ss.getId() });
+    const tabName = (d.tab && String(d.tab).trim()) || 'Hasil';
+    const sh = sheet_(ss, tabName);
+    if (sh.getLastRow() === 0 && d.head && d.head.length) {
+      sh.appendRow(d.head);
+      sh.setFrozenRows(1);
+      const noIdx = d.head.indexOf('No Peserta');
+      if (noIdx >= 0) sh.getRange(1, noIdx + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    }
+    const n = sh.getLastRow();
+    const ids = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0])) : [];
+    (d.rows || []).forEach(row => {
+      const i = ids.indexOf(String(row[0]));
+      if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]);
+      else { sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setValues([row]); ids.push(String(row[0])); }
+    });
+    if (d.key && d.key.length) {
+      const ks = sheet_(ss, (d.keyTab && String(d.keyTab).trim()) || 'Kunci');
+      ks.clear();
+      ks.getRange(1, 1, d.key.length, d.key[0].length).setValues(d.key);
+    }
+    return out({ ok: true, n: (d.rows || []).length, sheet: ss.getName(), tab: tabName, id: ss.getId() });
+  } catch (err) {
+    return out({ ok: false, error: String(err && err.message ? err.message : err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function targetSs_(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return SpreadsheetApp.getActiveSpreadsheet();
+  const m = s.match(/\\/d\\/([\\w-]{20,})/);
+  const id = m ? m[1] : (/^[\\w-]{20,}$/.test(s) ? s : '');
+  if (!id) throw new Error('ID atau URL Spreadsheet tujuan tidak valid.');
+  try { return SpreadsheetApp.openById(id); }
+  catch (err) { throw new Error('Tidak dapat membuka Spreadsheet tujuan (' + id + '). Pastikan Anda punya akses Edit.'); }
+}
+
+function sheet_(ss, name) { return ss.getSheetByName(name) || ss.insertSheet(name); }
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+
+$('#copyGsBtn').addEventListener('click',async()=>{
+  const code=buildKodeGs((cfg.sheetPw||'').trim());
+  let ok=false;
+  try{await navigator.clipboard.writeText(code);ok=true}catch(e){}
+  if(ok)toast('kode.gs tersalin! Tempel di Extensions → Apps Script');
+  else{const b=$('#gsBox');b.value=code;b.hidden=false;b.focus();b.select();toast('Pilih semua kode di kotak lalu salin')}
+});
 $('#testSheet').addEventListener('click',async()=>{
   const m=$('#sheetMsg');if(!/^https:\/\/script\.google\.com\//.test(cfg.sheetUrl||'')){m.textContent='Alamat harus diawali https://script.google.com/';return}
   m.textContent='Menghubungi Google…';
