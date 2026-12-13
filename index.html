@@ -325,7 +325,7 @@ body.man-mode .fab{display:none}
       <p class="hint">Hubungkan ke Web App Google Apps Script (<code>kode.gs</code>). Anda bisa menyimpan banyak Spreadsheet tujuan dan berpindah kapan saja.</p>
       <div class="fields">
         <div><label class="lbl" for="sheetUrl">Alamat Web App (Apps Script)</label><input id="sheetUrl" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></div>
-        <div><label class="lbl" for="sheetPw">Kata Sandi Skrip</label><input id="sheetPw" type="text" autocomplete="off" spellcheck="false" placeholder="sama dengan PASSWORD di kode.gs"></div>
+        <div><label class="lbl" for="sheetPw">Kata Sandi Skrip</label><input id="sheetPw" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="sama dengan PASSWORD di kode.gs"><button type="button" class="btn ghost sm" id="pwToggle" style="margin-top:6px" aria-pressed="false">Tampilkan</button></div>
       </div>
       <div class="fields">
         <div class="span2"><label class="lbl" for="sheetTarget">URL / ID Spreadsheet Tujuan Aktif</label><input id="sheetTarget" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…/edit (kosong = sheet tempat skrip)"></div>
@@ -374,6 +374,17 @@ body.man-mode .fab{display:none}
         <select id="sens"><option value="strict">Teliti: banyak yang diminta dicek</option><option value="normal">Normal (disarankan)</option><option value="loose">Cepat: hanya yang sangat ragu</option></select></div>
       <p class="hint" id="trainHint"></p>
       <button class="btn ghost sm" id="resetTrain" type="button">Hapus latihan huruf</button>
+    </div>
+    <div class="strip">Cadangan Data</div>
+    <div class="panel">
+      <p class="hint">Rekap, kunci jawaban, pengaturan, daftar siswa, dan latihan huruf hanya tersimpan di browser ini. Simpan cadangan secara berkala, terutama sebelum membersihkan data browser atau berganti HP.</p>
+      <div class="row">
+        <button class="btn" id="bkSave" type="button">Cadangkan Data</button>
+        <button class="btn ghost" id="bkLoad" type="button">Pulihkan dari File</button>
+      </div>
+      <input id="bkFile" class="vh" type="file" accept=".json,application/json">
+      <p class="hint" id="bkInfo"></p>
+      <p class="hint">File cadangan berisi Kata Sandi Skrip dan nama siswa. Simpan di tempat yang aman dan jangan dibagikan sembarangan.</p>
     </div>
     <p class="hint" style="margin-top:16px">Pengaturan dan rekap tersimpan otomatis di browser ini. Foto diproses lokal di perangkat Anda.</p>
     <div style="margin-top:14px"><button class="btn big" type="button" data-go="scan" style="width:100%">Lanjut ke 2. Pindai →</button></div>
@@ -2498,5 +2509,97 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 })();
 </script>
 <!-- ===== Akhir saran nama ===== -->
+
+<!-- ===== Tambahan: cadangan data & kata sandi ===== -->
+<script>
+(function(){
+  var PFX=(typeof LS!=='undefined')?LS:'ljk1.';
+  var info=document.getElementById('bkInfo');
+  function pad(n){return String(n).padStart(2,'0')}
+  function stamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())}
+  function say(t){if(typeof toast==='function')toast(t,3500)}
+  function showLast(){
+    var t=null;try{t=localStorage.getItem(PFX+'lastBackup')}catch(_){}
+    var n=0;try{n=(typeof records!=='undefined'&&records)?records.length:0}catch(_){}
+    var txt=t?('Cadangan terakhir: '+new Date(+JSON.parse(t)).toLocaleString('id-ID')+'.'):'Belum pernah dicadangkan di browser ini.';
+    info.textContent=txt+(n?(' Saat ini ada '+n+' LJK di rekap.'):'');
+    info.style.color=(!t&&n)?'var(--warn)':'';
+  }
+  function collect(){
+    var d={};
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k&&k.indexOf(PFX)===0&&k!==PFX+'lastBackup')d[k.slice(PFX.length)]=localStorage.getItem(k);
+    }
+    return d;
+  }
+  async function save(){
+    var data=collect(),keys=Object.keys(data);
+    if(!keys.length){say('Belum ada data untuk dicadangkan');return}
+    var now=new Date();
+    var obj={app:'koreksi-ljk',v:1,ts:now.getTime(),data:data};
+    var name='cadangan-ljk-'+stamp(now)+'.json';
+    var blob=new Blob([JSON.stringify(obj)],{type:'application/json'});
+    var done=false;
+    try{
+      var f=new File([blob],name,{type:'application/json'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})&&matchMedia('(hover:none) and (pointer:coarse)').matches){
+        await navigator.share({files:[f],title:'Cadangan Koreksi LJK'});done=true;
+      }
+    }catch(e){if(e&&e.name==='AbortError')return}
+    if(!done){
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+      document.body.appendChild(a);a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+    }
+    try{localStorage.setItem(PFX+'lastBackup',JSON.stringify(Date.now()))}catch(_){}
+    showLast();say('Cadangan disiapkan: '+name);
+  }
+  function restore(file){
+    var r=new FileReader();
+    r.onerror=function(){say('File tidak bisa dibaca')};
+    r.onload=function(){
+      var obj;
+      try{obj=JSON.parse(r.result)}catch(_){say('File bukan cadangan yang valid');return}
+      if(!obj||obj.app!=='koreksi-ljk'||!obj.data||typeof obj.data!=='object'){say('File ini bukan cadangan Koreksi LJK');return}
+      var nRec=0,nSis=0;
+      try{nRec=(JSON.parse(obj.data.records||'[]')||[]).length}catch(_){}
+      try{nSis=(JSON.parse(obj.data.roster||'[]')||[]).length}catch(_){}
+      var when=obj.ts?new Date(obj.ts).toLocaleString('id-ID'):'(tanggal tidak diketahui)';
+      var ok=confirm('Pulihkan cadangan tanggal '+when+'?\n\nIsi: '+nRec+' LJK di rekap, '+nSis+' siswa di daftar.\n\nSEMUA data di browser ini sekarang akan DIGANTI dengan isi cadangan.');
+      if(!ok)return;
+      try{
+        var del=[];
+        for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(PFX)===0&&k!==PFX+'lastBackup')del.push(k)}
+        var prev={};del.forEach(function(k){prev[k]=localStorage.getItem(k)});
+        try{
+          del.forEach(function(k){localStorage.removeItem(k)});
+          Object.keys(obj.data).forEach(function(k){if(typeof obj.data[k]==='string')localStorage.setItem(PFX+k,obj.data[k])});
+        }catch(e){
+          /* gagal di tengah jalan: kembalikan data semula */
+          Object.keys(prev).forEach(function(k){try{localStorage.setItem(k,prev[k])}catch(_){}});
+          say('Gagal memulihkan (penyimpanan penuh?). Data lama dikembalikan.');return;
+        }
+      }catch(e){say('Gagal memulihkan data');return}
+      say('Data dipulihkan. Memuat ulang…');
+      setTimeout(function(){location.reload()},700);
+    };
+    r.readAsText(file);
+  }
+  document.getElementById('bkSave').addEventListener('click',save);
+  document.getElementById('bkLoad').addEventListener('click',function(){var f=document.getElementById('bkFile');f.value='';f.click()});
+  document.getElementById('bkFile').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(f)restore(f)});
+  showLast();
+  document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-view="key"]'))setTimeout(showLast,50)});
+
+  /* kata sandi skrip: tampil/sembunyi */
+  var pw=document.getElementById('sheetPw'),tg=document.getElementById('pwToggle');
+  tg.addEventListener('click',function(){
+    var show=pw.type==='password';pw.type=show?'text':'password';
+    tg.textContent=show?'Sembunyikan':'Tampilkan';tg.setAttribute('aria-pressed',String(show));
+  });
+})();
+</script>
+<!-- ===== Akhir cadangan & kata sandi ===== -->
 </body>
 </html>
