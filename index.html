@@ -832,7 +832,7 @@ async function processImage(im){
   const ident=await detectIdentity(im,bin,Hm,mh,cols,rows);
   const activeFound=slots.filter(s=>!s.skip&&!s.est).length;
   const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    name:ident.name||('Siswa '+(records.length+1)),no:ident.no||'',mapel:ident.mapel||'',kelas:ident.kelas||'',
+    name:ident.name||('Siswa '+(records.length+1)),no:ident.no||'',mapel:(ident.mapel||'').toUpperCase(),kelas:(ident.kelas||'').toUpperCase(),
     nq:activeN,cols,rows,answers,essay:Array(10).fill(null),done:false,ts:Date.now(),
     mem:{patches,feats,flags,overlay,header,essay,found:activeFound,nq:activeN,cols,rows,slots}};
   return rec}
@@ -1037,8 +1037,16 @@ rev.addEventListener('input',e=>{
   const t=e.target,rec=records[cur];if(!rec)return;
   if(t.id==='rName'){rec.name=t.value;saveRecs()}
   else if(t.id==='rNo'){rec.no=t.value;saveRecs()}
-  else if(t.id==='rMapel'){rec.mapel=t.value;saveRecs()}
-  else if(t.id==='rKelas'){rec.kelas=t.value;saveRecs()}
+    else if(t.id==='rMapel'||t.id==='rKelas'){
+    const s=t.selectionStart,e2=t.selectionEnd;
+    t.value=t.value.toUpperCase();
+    t.setSelectionRange(s,e2); // kursor tidak loncat ke akhir
+    rec[t.id==='rMapel'?'mapel':'kelas']=t.value;saveRecs()}
+    else if(t.id==='rMapel'||t.id==='rKelas'){
+    const s=t.selectionStart,e2=t.selectionEnd;
+    t.value=t.value.toUpperCase();
+    t.setSelectionRange(s,e2); // kursor tidak loncat ke akhir
+    rec[t.id==='rMapel'?'mapel':'kelas']=t.value;saveRecs()}
   else if(t.id==='zoom'){$('#essayImg').style.width=t.value+'%'}
   else if(t.dataset.esin!==undefined){const v=t.value===''?null:Math.min(cfg.maxEssay,Math.max(0,parseFloat(t.value)||0));rec.essay[+t.dataset.esin]=v;saveRecs();refreshScore()}});
 rev.addEventListener('change',e=>{if(e.target.id==='recSel'){cur=+e.target.value;renderReview();window.scrollTo(0,0)}});
