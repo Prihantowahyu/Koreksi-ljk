@@ -465,7 +465,7 @@ body.man-mode .fab{display:none}
         </div>
         <div class="fields">
           <div><label class="lbl" for="mNama">Nama Peserta</label><input id="mNama" type="text" list="rosterList" autocomplete="off" enterkeyhint="next"></div>
-          <div><label class="lbl" for="mNo">Nomor Peserta</label><input id="mNo" type="text" autocomplete="off" enterkeyhint="next"></div>
+          <input id="mNo" type="hidden">
         </div>
         <div class="nmsug" id="nmSug"></div>
         <p class="hint" id="rosterHint"></p>
@@ -1226,7 +1226,7 @@ $('#mMapel').addEventListener('input',e=>{const t=e.target,a=t.selectionStart,b=
 $('#mKelas').addEventListener('input',e=>{const t=e.target,a=t.selectionStart,b=t.selectionEnd;t.value=t.value.toUpperCase();t.setSelectionRange(a,b);cfg.manKelas=t.value;saveCfg()});
 $('#mAuto').addEventListener('change',e=>{cfg.manAuto=e.target.checked;saveCfg()});
 $('#mSave').addEventListener('click',saveManual);
-[['mMapel','mKelas'],['mKelas','mNama'],['mNama','mNo'],['mNo','mAns']].forEach(([from,to])=>
+[['mMapel','mKelas'],['mKelas','mNama'],['mNama','mAns']].forEach(([from,to])=>
   $('#'+from).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#'+(to==='mAns'&&cfg.nPG<=0&&cfg.nEssay>0?'mEs':to)).focus()}}));
 $('#mAns').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(cfg.nEssay>0&&parseAns($('#mAns').value).length>=cfg.nPG)$('#mEs').focus();else saveManual()}});
 $('#scanManual').addEventListener('click',e=>{
@@ -1264,7 +1264,6 @@ function renderReview(){
   <div class="panel">${m&&m.header?`<img class="hdr" src="${m.header}" alt="Bagian identitas pada LJK">`:''}
     <div class="fields">
       <div><label class="lbl" for="rName">Nama Peserta</label><input id="rName" type="text" list="rosterList" value="${esc(rec.name)}" autocomplete="off">${rec.nameOcr?`<p class="hint">Hasil baca: <i>${esc(rec.nameOcr)}</i>, dikoreksi dari daftar siswa${rec.fromRoster?` (kemiripan ${rec.fromRoster}%)`:''}.</p>`:''}</div>
-      <div><label class="lbl" for="rNo">Nomor Peserta</label><input id="rNo" type="text" value="${esc(rec.no)}" autocomplete="off"></div>
       <div><label class="lbl" for="rMapel">Mata Pelajaran</label><input id="rMapel" type="text" value="${esc(rec.mapel||'')}" autocomplete="off" placeholder="misal: Pemkom"></div>
       <div><label class="lbl" for="rKelas">Kelas</label><input id="rKelas" type="text" value="${esc(rec.kelas||'')}" autocomplete="off" placeholder="misal: XI TKJ 1"></div>
     </div>
@@ -2707,7 +2706,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
     el.dispatchEvent(new Event('change',{bubbles:true}));
     clear(el);
     if(el.id==='mNama'){var k=document.getElementById('mKelas');if(x.kelas&&k&&!k.value.trim()){k.value=x.kelas;k.dispatchEvent(new Event('input',{bubbles:true}))}
-      var nx=document.getElementById('mNo');if(nx)nx.focus()}
+      var nx=document.getElementById('mAns');if(nx)nx.focus()}
   }
   /* delegasi: wadah di layar Koreksi dibuat ulang tiap render */
   ['pointerdown','mousedown'].forEach(function(ev){
