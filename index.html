@@ -314,6 +314,7 @@ body.man-mode .fab{display:none}
         <div><label class="lbl" for="maxEssay">Skor maks tiap essay</label><input id="maxEssay" type="number" inputmode="decimal" min="1" max="100"></div>
         <div><label class="lbl" for="kkm">KKM Ketuntasan</label><input id="kkm" type="number" inputmode="numeric" min="0" max="100"></div>
         <div><label class="lbl" for="semester">Semester</label><select id="semester"><option value="">(kosong)</option><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></div>
+        <div><label class="lbl" for="jenis">Jenis penilaian</label><select id="jenis"><option value="">(kosong)</option><option value="STS">STS (Sumatif Tengah Semester)</option><option value="SAS">SAS (Sumatif Akhir Semester)</option></select></div>
         <div><label class="lbl" for="tahun">Tahun ajaran</label><input id="tahun" type="text" autocomplete="off" spellcheck="false" placeholder="2026/2027"></div>
       </div>
       <p class="hint" id="wHint"></p>
@@ -994,7 +995,7 @@ function renderKey(){
   const showN=Math.max(40,cfg.nPG);
   $('#keyGrid').innerHTML=cfg.key.slice(0,showN).map((k,q)=>`<button type="button" class="kc ${k?'on':''} ${q>=cfg.nPG?'off':''}" data-q="${q}" aria-label="Soal ${q+1}, kunci ${k||'kosong'}"><i>${q+1}</i>${k}</button>`).join('');
   const kt=$('#keyText');if(document.activeElement!==kt){let s=cfg.key.map(k=>k||'-').join('');kt.value=s.replace(/-+$/,'')}
-  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#kkm').value=cfg.kkm??75;$('#semester').value=cfg.semester||'';if(document.activeElement!==$('#tahun'))$('#tahun').value=cfg.tahun||'';$('#sens').value=cfg.sens;$('#autoOcr').checked=cfg.autoOcr!==false;
+  $('#nPG').value=cfg.nPG;$('#wPG').value=cfg.wPG;$('#nEssay').value=cfg.nEssay;$('#maxEssay').value=cfg.maxEssay;$('#kkm').value=cfg.kkm??75;$('#semester').value=cfg.semester||'';$('#jenis').value=cfg.jenis||'';if(document.activeElement!==$('#tahun'))$('#tahun').value=cfg.tahun||'';$('#sens').value=cfg.sens;$('#autoOcr').checked=cfg.autoOcr!==false;
   if(document.activeElement!==$('#sheetUrl'))$('#sheetUrl').value=cfg.sheetUrl||'';
   if(document.activeElement!==$('#sheetPw'))$('#sheetPw').value=cfg.sheetPw||'';
   if(document.activeElement!==$('#sheetTarget'))$('#sheetTarget').value=cfg.sheetTarget||'';
@@ -1139,10 +1140,10 @@ function saveManual(){
   if(!a.length){toast('Ketik jawaban dulu');return}
   if(a.length<n&&!armShort){armShort=true;toast(`Baru ${a.length} dari ${n} jawaban. Tekan Enter lagi untuk tetap simpan (sisanya kosong).`,3500);return}
   armShort=false;
-  const nm=$('#mNama').value.trim();
+  const ap=applyRoster({name:$('#mNama').value.trim(),no:'',kelas:$('#mKelas').value.trim().toUpperCase()}),nm=ap.name;
   const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
     name:nm||('Siswa '+(records.length+1)),no:$('#mNo').value.trim(),
-    mapel:$('#mMapel').value.trim().toUpperCase(),kelas:$('#mKelas').value.trim().toUpperCase(),
+    mapel:$('#mMapel').value.trim().toUpperCase(),kelas:(ap.kelas||'').toUpperCase(),
     nq:n,cols:8,rows:5,answers:Array.from({length:MAXQ},(_,i)=>i<n?(a[i]||''):''),
     essay:Array(10).fill(null),done:false,ts:Date.now(),mem:null,manual:true};
   const E=cfg.nEssay;
@@ -1453,7 +1454,7 @@ function iaHTML(){
     return`<div class="ia-opt"><b class="mono">${x}${isK?' ✓':''}</b><div class="dist-bar"><div class="dist-fill ${isK?'ok':d&&d.ok?'':'bad'}" style="width:${pc}%"></div></div><span class="mono">${i.cnt[x]} (${fmt(pc)}%)</span><span class="hint mono">atas ${i.cu[x]} · bawah ${i.cl[x]}</span>${isK?'<span class="tag ok">Kunci</span>':stTag(d.st)}</div>`}).join('')}${i.blank?`<div class="hint" style="margin-top:4px">Kosong/ganda: ${i.blank}</div>`:''}</div>`).join('');
   const essay=E.length?`<div class="strip">Analisis Butir Essay <span class="cnt">${E.length} soal</span></div><div class="panel"><div class="tw"><table><thead><tr><th class="num">No</th><th class="num">Dinilai</th><th class="num">Rata-rata</th><th class="num">Min–Maks</th><th class="num">SD</th><th class="num">P</th><th>Kesukaran</th><th class="num">DB</th><th>Daya beda</th><th class="num">Skor 0</th></tr></thead><tbody>${E.map(e=>e.m==null?`<tr><td class="num"><b>${e.i+1}</b></td><td class="num">${e.n}</td><td colspan="8" style="color:var(--muted)">Belum cukup data (minimal 2 LJK sudah dinilai).</td></tr>`:`<tr><td class="num"><b>${e.i+1}</b></td><td class="num">${e.n}</td><td class="num">${f2(e.m)}</td><td class="num">${fmt(e.min)}–${fmt(e.max)}</td><td class="num">${f2(e.sd)}</td><td class="num">${f2(e.p)}</td><td>${e.cp}</td><td class="num">${f2(e.db)}</td><td>${e.cd}</td><td class="num">${e.zero}</td></tr>`).join('')}</tbody></table></div><p class="hint">P essay = rata-rata skor ÷ skor maksimum (${cfg.maxEssay}). DB essay = (rata-rata kelompok atas − kelompok bawah) ÷ skor maksimum, kelompok dibentuk dari nilai akhir.</p></div>`:'';
   return`<div id="iaWrap">${head}<div class="panel">
-    <p class="hint">${[uq('mapel')&&'Mapel: '+esc(uq('mapel')),uq('kelas')&&'Kelas: '+esc(uq('kelas')),'Kelompok atas/bawah: '+A.g+' peserta (27%)','Opsi pilihan: '+A.opts[0]+'–'+A.opts[A.opts.length-1]].filter(Boolean).join(' · ')}</p>
+    <p class="hint">${[uq('mapel')&&'Mapel: '+esc(uq('mapel')),uq('kelas')&&'Kelas: '+esc(uq('kelas')),cfg.jenis&&'Penilaian: '+esc(cfg.jenis),cfg.semester&&'Semester '+esc(cfg.semester),cfg.tahun&&'TA '+esc(cfg.tahun),'Kelompok atas/bawah: '+A.g+' peserta (27%)','Opsi pilihan: '+A.opts[0]+'–'+A.opts[A.opts.length-1]].filter(Boolean).join(' · ')}</p>
     ${A.N<30?`<p class="note">Peserta baru ${A.N} orang. Hasil analisis bersifat indikatif; untuk keputusan butir yang stabil disarankan minimal 30 peserta.</p>`:''}
     <div class="stats">
       <div><b>${f2(A.kr)}</b><span>Reliabilitas KR-20 (${catR(A.kr)})</span></div>
@@ -1534,8 +1535,8 @@ $('#v-rec').addEventListener('click',async e=>{
 
 /* ---------- Google Sheets Fleksibel ---------- */
 const sheetCols=()=>Math.max(40,cfg.nPG);
-const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Semester','Tahun Ajaran','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir','KKM','Ketuntasan',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
-function rowOf(r){if(r.sem==null){r.sem=cfg.semester||'';r.ta=cfg.tahun||'';r.kkmS=Number(cfg.kkm??75)}const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',r.sem,r.ta,s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),r.kkmS,(s.complete?(s.nilai>=r.kkmS?'Tuntas':'Belum tuntas'):'Sementara'),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
+const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Semester','Tahun Ajaran','Jenis Penilaian','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir','KKM','Ketuntasan',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
+function rowOf(r){if(r.sem==null){r.sem=cfg.semester||'';r.ta=cfg.tahun||'';r.jenis=cfg.jenis||'';r.kkmS=Number(cfg.kkm??75)}const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',r.sem,r.ta,r.jenis,s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),r.kkmS,(s.complete?(s.nilai>=r.kkmS?'Tuntas':'Belum tuntas'):'Sementara'),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
 async function sheetPost(body){
   const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||'',ss:sheetId(),tab:(cfg.sheetTab||'Hasil').trim()||'Hasil'},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
@@ -1562,6 +1563,7 @@ $('#sheetTarget').addEventListener('change',e=>{
   if(cfg.sheetTarget&&!sheetId()){toast('Alamat spreadsheet tidak dikenali. Tempel URL lengkapnya dari browser.',5000);return}
   if(sheetId()!==before){records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs();toast('Target spreadsheet diganti. LJK siap dikirim ke tujuan baru.',4000)}});
 $('#semester').addEventListener('change',e=>{cfg.semester=e.target.value;saveCfg()});
+$('#jenis').addEventListener('change',e=>{cfg.jenis=e.target.value;saveCfg()});
 $('#tahun').addEventListener('input',e=>{cfg.tahun=e.target.value.trim();saveCfg()});
 $('#sheetTab').addEventListener('input',e=>{cfg.sheetTab=e.target.value;saveCfg();renderPresets()});
 $('#addPreset').addEventListener('click',()=>{
@@ -1684,12 +1686,17 @@ function findRoster(name,no,kelas){
     return{s:b.s,by:'nama',score:Math.min(1,b.v)}};
   if(k){const same=roster.filter(x=>normK(x.kelas)===k);if(same.length){const h=pick(same);if(h)return h}}
   return pick(roster)}
+function rosterKelasFor(name,hint){
+  const nm=normNm(name);if(nm.length<3)return null;
+  const hit=roster.filter(x=>normNm(x.nama)===nm);if(!hit.length)return null;
+  if(hit.length===1)return hit[0];
+  const k=normK(hint);return hit.find(x=>normK(x.kelas)===k)||null}
 function applyRoster(id){
   const hit=findRoster(id.name,id.no,id.kelas);if(!hit)return id;
   const s=hit.s;
   if(normNm(id.name)!==normNm(s.nama)){id.nameOcr=id.name;id.fromRoster=Math.round(hit.score*100)}
   id.name=s.nama;
-  if(s.kelas&&!id.kelas&&roster.filter(x=>normNm(x.nama)===normNm(s.nama)).length===1)id.kelas=s.kelas;
+  if(s.kelas){const same=roster.filter(x=>normNm(x.nama)===normNm(s.nama));if(same.length===1||!id.kelas)id.kelas=same.length===1?s.kelas:id.kelas||''}
   return id}
 function renderRoster(){
   const dl=$('#rosterList');if(dl)dl.innerHTML=roster.map(x=>`<option value="${esc(x.nama)}"></option>`).join('');
@@ -1705,6 +1712,9 @@ async function loadRoster(){
     roster=r;store.set('roster',roster);cfg.rosterAt=Date.now();saveCfg();delete m.dataset.busy;renderRoster();toast(r.length+' siswa dimuat')
   }catch(e){delete m.dataset.busy;m.textContent='Gagal: '+(e.message||'tidak tersambung')}
   b.disabled=false}
+const syncKelas=()=>{const m=rosterKelasFor($('#mNama').value,$('#mKelas').value);
+  if(m&&m.kelas){const k=$('#mKelas');if(k.value!==m.kelas){k.value=m.kelas;cfg.manKelas=m.kelas;saveCfg()}}};
+$('#mNama').addEventListener('input',syncKelas);$('#mNama').addEventListener('change',syncKelas);
 $('#loadRoster').addEventListener('click',loadRoster);
 $('#rosterTab').addEventListener('input',e=>{cfg.rosterTab=e.target.value;saveCfg()});
 $('#clearRoster').addEventListener('click',()=>{roster=[];store.set('roster',roster);renderRoster()});
@@ -1712,7 +1722,7 @@ $('#rosterTab').value=cfg.rosterTab||'Siswa';renderRoster();
 document.addEventListener('change',e=>{
   if(e.target.id!=='rName')return;const rec=records[cur];if(!rec)return;
   const hit=findRoster(e.target.value,rec.no,rec.kelas);if(!hit)return;
-  const s=hit.s;rec.name=s.nama;e.target.value=s.nama;if(s.kelas&&!rec.kelas)rec.kelas=s.kelas;
+  const s=hit.s;rec.name=s.nama;e.target.value=s.nama;const same=roster.filter(x=>normNm(x.nama)===normNm(s.nama));if(s.kelas&&(same.length===1||!rec.kelas))rec.kelas=s.kelas;
   rec.nameOcr=null;rec.sentDone=false;saveRecs();renderReview();toast('Dicocokkan dengan daftar siswa')});
 
 /* ---------- PWA & mulai ---------- */
