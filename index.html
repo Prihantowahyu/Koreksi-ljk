@@ -80,7 +80,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 p{margin:0}
 .hint{color:var(--muted);font-size:13px;line-height:1.45}
 .lbl{display:block;font-weight:600;font-size:13px;margin-bottom:5px;color:var(--fg)}
-input[type=text],input[type=number],input[type=search],select{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);transition:border-color .15s,background .15s}
+input[type=text],input[type=password],input[type=number],input[type=search],select{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2);transition:border-color .15s,background .15s}
 input:focus,select:focus{border-color:var(--accent);background:var(--surface)}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
@@ -243,7 +243,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 .footer-contact:hover{transform:translateY(-1px);border-color:var(--ok)}
 @media (max-width:520px){.footer-card{justify-content:center;text-align:center}.footer-brand{flex-direction:column;gap:6px}}
 @media (min-width:520px){.span2{grid-column:span 2}}
-@media (max-width:600px){input[type=text],input[type=number],input[type=search],select{font-size:16px}}
+@media (max-width:600px){input[type=text],input[type=password],input[type=number],input[type=search],select{font-size:16px}}
 @media (max-width:400px){.tab{font-size:11px;gap:3px}.brandin .sub{display:none}}
 .btn,.kc,.cell,.tab,.icon-btn{touch-action:manipulation}
 
@@ -289,6 +289,7 @@ body.man-mode .fab{display:none}
 <main class="wrap">
   <!-- 1 KUNCI & PENGATURAN -->
   <section class="view" id="v-key">
+    <p class="hint" style="margin-top:16px">Mulai cepat: isi <b>kunci jawaban</b> dan <b>jumlah soal</b>, lalu lanjut ke <b>Pindai</b>. Google Sheets, deteksi otomatis, dan cadangan ada di <b>Pengaturan Lanjutan</b> di bawah.</p>
     <div class="strip">Kunci Pilihan Ganda <span class="cnt" id="keyCount">0/40</span></div>
     <div class="panel">
       <div>
@@ -320,6 +321,27 @@ body.man-mode .fab{display:none}
       <p class="hint" id="wHint"></p>
     </div>
 
+    <div style="margin-top:14px"><button class="btn big" type="button" data-go="scan" style="width:100%">Lanjut ke 2. Pindai →</button></div>
+
+    <details class="adv" id="advSet">
+      <summary>
+        <span class="adv-t"><b>⚙ Pengaturan Lanjutan</b><small>Google Sheets · Deteksi otomatis · Cadangan data</small></span>
+        <span class="adv-r"><span class="cnt" id="advBadge">Sheets: Belum diatur</span><span class="adv-chev" aria-hidden="true">▾</span></span>
+      </summary>
+      <div class="adv-in">
+    <div id="gsGate" class="gate" hidden>
+      <div class="strip">Google Sheets Fleksibel <span class="cnt">Terkunci 🔒</span></div>
+      <div class="panel">
+        <p class="hint">Pengaturan sambungan Google Sheets disembunyikan. Masukkan kata sandi untuk membukanya.</p>
+        <div class="row" style="align-items:center">
+          <input id="gsPin" type="password" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kata sandi" aria-label="Kata sandi pengaturan Google Sheets" style="flex:1 1 160px">
+          <button class="btn" id="gsOpen" type="button" style="flex:0 0 auto">Buka</button>
+        </div>
+        <p class="note" id="gsErr" hidden>Kata sandi salah.</p>
+      </div>
+    </div>
+    <div id="gsBody">
+      <div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn ghost sm" id="gsLock" type="button">🔒 Kunci lagi</button></div>
     <div class="strip">Google Sheets Fleksibel <span class="cnt" id="ssBadge">Belum diatur</span></div>
     <div class="panel">
       <p class="hint">Hubungkan ke Web App Google Apps Script (<code>kode.gs</code>). Anda bisa menyimpan banyak Spreadsheet tujuan dan berpindah kapan saja.</p>
@@ -364,6 +386,7 @@ body.man-mode .fab{display:none}
       </details>
     </div>
 
+    </div>
     <div class="strip">Deteksi Otomatis &amp; Pembacaan Huruf</div>
     <div class="panel">
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:14px">
@@ -386,8 +409,10 @@ body.man-mode .fab{display:none}
       <p class="hint" id="bkInfo"></p>
       <p class="hint">File cadangan berisi Kata Sandi Skrip dan nama siswa. Simpan di tempat yang aman dan jangan dibagikan sembarangan.</p>
     </div>
+      </div>
+    </details>
+
     <p class="hint" style="margin-top:16px">Pengaturan dan rekap tersimpan otomatis di browser ini. Foto diproses lokal di perangkat Anda.</p>
-    <div style="margin-top:14px"><button class="btn big" type="button" data-go="scan" style="width:100%">Lanjut ke 2. Pindai →</button></div>
   </section>
 
   <!-- 2 PINDAI -->
@@ -2601,5 +2626,69 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 })();
 </script>
 <!-- ===== Akhir cadangan & kata sandi ===== -->
+
+<style>
+.adv{margin-top:22px;border:1px solid var(--line-soft);border-radius:var(--radius);background:var(--surface-2);box-shadow:var(--shadow);overflow:hidden}
+.adv>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px;padding:10px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary::marker{content:""}
+.adv-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.adv-t b{font:700 14.5px var(--font-display)}
+.adv-t small{color:var(--muted);font-size:12px;line-height:1.3}
+.adv-r{display:flex;align-items:center;gap:10px;flex:none}
+.adv-r .cnt{font:600 11.5px var(--font-mono);color:var(--accent);background:var(--accent-soft);padding:2px 8px;border-radius:99px;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adv-chev{display:inline-block;font-size:18px;color:var(--muted);transition:transform .2s}
+.adv[open]>summary{border-bottom:1px solid var(--line-soft);background:var(--surface)}
+.adv[open] .adv-chev{transform:rotate(180deg)}
+.adv-in{padding:0 12px 16px}
+@media (max-width:420px){.adv-r .cnt{display:none}}
+</style>
+<script>
+(function(){
+  var src=document.getElementById('ssBadge'),dst=document.getElementById('advBadge');
+  if(!src||!dst)return;
+  function sync(){dst.textContent='Sheets: '+src.textContent.trim()}
+  sync();new MutationObserver(sync).observe(src,{childList:true,characterData:true,subtree:true});
+  /* buka otomatis bila ada isian di dalamnya yang sedang difokuskan dari tempat lain */
+  window.openAdv=function(){var d=document.getElementById('advSet');if(d)d.open=true};
+})();
+</script>
+
+<!-- ===== Tambahan: kunci pengaturan Google Sheets ===== -->
+<script>
+(function(){
+  var HASH_SHA='1617b415db7833901bbbdc48074d32279448676ad34ae01d122a44835ed32920',HASH_FNV='f544c6f8',SK='ljk.gsUnlocked';
+  var gate=document.getElementById('gsGate'),body=document.getElementById('gsBody'),
+      pin=document.getElementById('gsPin'),err=document.getElementById('gsErr');
+  function fnv(str){var h=0x811c9dc5;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return('00000000'+h.toString(16)).slice(-8)}
+  async function ok(v){
+    var t='ljk-gs:'+v;
+    try{
+      if(window.crypto&&crypto.subtle){
+        var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));
+        var hex=[].map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('');
+        return hex===HASH_SHA;
+      }
+    }catch(_){}
+    return fnv(t)===HASH_FNV;
+  }
+  function render(){
+    var u=false;try{u=sessionStorage.getItem(SK)==='1'}catch(_){}
+    gate.hidden=u;body.hidden=!u;
+    if(!u){pin.value='';err.hidden=true}
+  }
+  async function tryOpen(){
+    var v=pin.value.trim();
+    if(await ok(v)){try{sessionStorage.setItem(SK,'1')}catch(_){}render()}
+    else{err.hidden=false;pin.value='';pin.focus()}
+  }
+  document.getElementById('gsOpen').addEventListener('click',tryOpen);
+  pin.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();tryOpen()}});
+  pin.addEventListener('input',function(){err.hidden=true});
+  document.getElementById('gsLock').addEventListener('click',function(){try{sessionStorage.removeItem(SK)}catch(_){}render()});
+  render();
+})();
+</script>
+<!-- ===== Akhir kunci Google Sheets ===== -->
 </body>
 </html>
