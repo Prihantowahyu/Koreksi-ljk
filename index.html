@@ -330,6 +330,15 @@ body.man-mode .fab{display:none}
         <div class="span2"><label class="lbl" for="sheetTarget">URL / ID Spreadsheet Tujuan Aktif</label><input id="sheetTarget" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…/edit (kosong = sheet tempat skrip)"></div>
         <div><label class="lbl" for="sheetTab">Nama Tab/Sheet</label><input id="sheetTab" type="text" autocomplete="off" spellcheck="false" placeholder="Hasil"></div>
       </div>
+      <div class="fields">
+        <div class="span2"><label class="lbl" for="rosterTab">Tab Daftar Siswa (kolom: Nama, Kelas)</label><input id="rosterTab" type="text" autocomplete="off" spellcheck="false" placeholder="Siswa"></div>
+      </div>
+      <div class="row">
+        <button class="btn ghost sm" id="loadRoster" type="button">Muat Daftar Siswa dari Sheet</button>
+        <button class="btn ghost sm" id="clearRoster" type="button">Kosongkan</button>
+      </div>
+      <p class="hint" id="rosterMsg" role="status"></p>
+      <datalist id="rosterList"></datalist>
       <div class="row">
         <button class="btn ghost sm" id="addPreset" type="button">+ Simpan ke Daftar Spreadsheet</button>
         <a class="btn ghost sm" id="openSsBtn" target="_blank" rel="noopener" hidden>↗️ Buka Spreadsheet</a>
@@ -413,7 +422,7 @@ body.man-mode .fab{display:none}
           <div><label class="lbl" for="mKelas">Kelas</label><input id="mKelas" type="text" autocomplete="off" spellcheck="false" placeholder="tetap untuk semua"></div>
         </div>
         <div class="fields">
-          <div><label class="lbl" for="mNama">Nama Peserta</label><input id="mNama" type="text" autocomplete="off" enterkeyhint="next"></div>
+          <div><label class="lbl" for="mNama">Nama Peserta</label><input id="mNama" type="text" list="rosterList" autocomplete="off" enterkeyhint="next"></div>
           <div><label class="lbl" for="mNo">Nomor Peserta</label><input id="mNo" type="text" autocomplete="off" enterkeyhint="next"></div>
         </div>
         <div>
@@ -921,10 +930,10 @@ async function processImage(im){
   const essay=isStd
     ?warpCrop(im.img,Hm,-.8,7.6,4.9,26.4,1500).toDataURL('image/jpeg',.82)
     :warpCrop(im.img,Hm,-.8,cols-.2,rows-.1,rows+18,1500).toDataURL('image/jpeg',.82);
-  const ident=await detectIdentity(im,bin,Hm,mh,cols,rows);
+  const ident=applyRoster(await detectIdentity(im,bin,Hm,mh,cols,rows));
   const activeFound=slots.filter(s=>!s.skip&&!s.est).length;
   const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    name:ident.name||('Siswa '+(records.length+1)),no:ident.no||'',mapel:(ident.mapel||'').toUpperCase(),kelas:(ident.kelas||'').toUpperCase(),
+    name:ident.name||('Siswa '+(records.length+1)),nameOcr:ident.nameOcr||null,fromRoster:ident.fromRoster||0,no:ident.no||'',mapel:(ident.mapel||'').toUpperCase(),kelas:(ident.kelas||'').toUpperCase(),
     nq:activeN,cols,rows,answers,essay:Array(10).fill(null),done:false,ts:Date.now(),
     mem:{patches,feats,flags,overlay,header,essay,found:activeFound,nq:activeN,cols,rows,slots}};
   return rec}
@@ -1197,7 +1206,7 @@ function renderReview(){
   <div class="strip">Identitas Siswa <span class="cnt">${cur+1}/${records.length}</span></div>
   <div class="panel">${m&&m.header?`<img class="hdr" src="${m.header}" alt="Bagian identitas pada LJK">`:''}
     <div class="fields">
-      <div><label class="lbl" for="rName">Nama Peserta</label><input id="rName" type="text" value="${esc(rec.name)}" autocomplete="off"></div>
+      <div><label class="lbl" for="rName">Nama Peserta</label><input id="rName" type="text" list="rosterList" value="${esc(rec.name)}" autocomplete="off">${rec.nameOcr?`<p class="hint">Hasil baca: <i>${esc(rec.nameOcr)}</i>, dikoreksi dari daftar siswa${rec.fromRoster?` (kemiripan ${rec.fromRoster}%)`:''}.</p>`:''}</div>
       <div><label class="lbl" for="rNo">Nomor Peserta</label><input id="rNo" type="text" value="${esc(rec.no)}" autocomplete="off"></div>
       <div><label class="lbl" for="rMapel">Mata Pelajaran</label><input id="rMapel" type="text" value="${esc(rec.mapel||'')}" autocomplete="off" placeholder="misal: Pemkom"></div>
       <div><label class="lbl" for="rKelas">Kelas</label><input id="rKelas" type="text" value="${esc(rec.kelas||'')}" autocomplete="off" placeholder="misal: XI TKJ 1"></div>
@@ -1591,6 +1600,11 @@ function doPost(e) {
       return out({ ok: true, sheet: ss.getName(), id: ss.getId() });
     }
     if (d.ping) return out({ ok: true, sheet: ss.getName(), id: ss.getId() });
+    if (d.roster) {
+      const rs = ss.getSheetByName((d.tab && String(d.tab).trim()) || 'Siswa');
+      if (!rs) return out({ ok: false, error: 'Tab daftar siswa tidak ditemukan.' });
+      return out({ ok: true, rows: rs.getDataRange().getDisplayValues().slice(0, 5000) });
+    }
     const tabName = (d.tab && String(d.tab).trim()) || 'Hasil';
     const sh = sheet_(ss, tabName);
     if (sh.getLastRow() === 0 && d.head && d.head.length) {
@@ -1643,6 +1657,63 @@ $('#testSheet').addEventListener('click',async()=>{
   const m=$('#sheetMsg');if(!/^https:\/\/script\.google\.com\//.test(cfg.sheetUrl||'')){m.textContent='Alamat harus diawali https://script.google.com/';return}
   m.textContent='Menghubungi Google…';
   try{const j=await sheetPost({ping:true,test:true});m.textContent=j.sheet?'Tersambung ke "'+j.sheet+'" (Tab target: '+((cfg.sheetTab||'Hasil').trim()||'Hasil')+'). Baris uji ditulis di tab Tes.':'Kata sandi benar, tetapi skrip di Google masih versi lama. Perbarui kode.gs lalu buat New deployment.'}catch(e){m.textContent='Gagal: '+(e.message||'tidak tersambung')}});
+
+/* ---------- daftar siswa dari Spreadsheet + koreksi nama otomatis ---------- */
+let roster=store.get('roster',[]);
+const normNm=s=>String(s||'').toLowerCase().replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function nameSim(a,b){a=normNm(a);b=normNm(b);if(!a||!b)return 0;
+  const s1=1-lev(a,b)/Math.max(a.length,b.length),srt=x=>x.split(' ').sort().join(' ');
+  const as=srt(a),bs=srt(b),s2=1-lev(as,bs)/Math.max(as.length,bs.length);return Math.max(s1,s2)}
+const normK=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function parseRoster(vals){
+  const rows=(vals||[]).filter(r=>r&&r.some(c=>String(c).trim()));if(!rows.length)return[];
+  const h=rows[0].map(c=>String(c).toLowerCase());
+  let iN=h.findIndex(c=>/nama/.test(c)),iK=h.findIndex(c=>/(kelas|rombel)/.test(c)),start=1;
+  if(iN<0){iN=0;iK=1;start=0}
+  return rows.slice(start).map(r=>({nama:String(r[iN]||'').replace(/\s+/g,' ').trim(),kelas:iK>=0?String(r[iK]||'').trim().toUpperCase():''})).filter(x=>x.nama)}
+function findRoster(name,no,kelas){
+  if(!roster.length)return null;
+  const nm=normNm(name);if(nm.length<3)return null;
+  const k=normK(kelas);
+  const pick=list=>{
+    const sc=list.map(s=>({s,v:nameSim(name,s.nama)})).sort((a,b)=>b.v-a.v),b=sc[0],c=sc[1];
+    if(!b||b.v<0.78)return null;
+    if(c&&c.v>=0.78&&b.v-c.v<0.04&&normNm(c.s.nama)!==normNm(b.s.nama))return null;
+    return{s:b.s,by:'nama',score:Math.min(1,b.v)}};
+  if(k){const same=roster.filter(x=>normK(x.kelas)===k);if(same.length){const h=pick(same);if(h)return h}}
+  return pick(roster)}
+function applyRoster(id){
+  const hit=findRoster(id.name,id.no,id.kelas);if(!hit)return id;
+  const s=hit.s;
+  if(normNm(id.name)!==normNm(s.nama)){id.nameOcr=id.name;id.fromRoster=Math.round(hit.score*100)}
+  id.name=s.nama;
+  if(s.kelas&&!id.kelas&&roster.filter(x=>normNm(x.nama)===normNm(s.nama)).length===1)id.kelas=s.kelas;
+  return id}
+function renderRoster(){
+  const dl=$('#rosterList');if(dl)dl.innerHTML=roster.map(x=>`<option value="${esc(x.nama)}"></option>`).join('');
+  const m=$('#rosterMsg');if(m&&!m.dataset.busy)m.textContent=roster.length?roster.length+' siswa tersimpan di aplikasi'+(cfg.rosterAt?' (dimuat '+new Date(cfg.rosterAt).toLocaleString('id-ID')+')':'')+'. Nama hasil baca LJK dikoreksi otomatis.':'Belum ada daftar siswa. Nama hasil baca tidak dikoreksi.'}
+async function loadRoster(){
+  const m=$('#rosterMsg'),b=$('#loadRoster');
+  if(!/^https:\/\/script\.google\.com\//.test(cfg.sheetUrl||'')){m.textContent='Isi dulu alamat Web App dan kata sandi di atas.';return}
+  m.dataset.busy='1';m.textContent='Memuat daftar siswa…';b.disabled=true;
+  try{
+    const j=await sheetPost({roster:true,tab:(cfg.rosterTab||'Siswa').trim()||'Siswa'});
+    if(!Array.isArray(j.rows))throw new Error('Skrip di Google masih versi lama. Tempel kode.gs terbaru lalu Deploy versi baru.');
+    const r=parseRoster(j.rows);if(!r.length)throw new Error('Tab daftar siswa kosong atau tidak ada kolom Nama.');
+    roster=r;store.set('roster',roster);cfg.rosterAt=Date.now();saveCfg();delete m.dataset.busy;renderRoster();toast(r.length+' siswa dimuat')
+  }catch(e){delete m.dataset.busy;m.textContent='Gagal: '+(e.message||'tidak tersambung')}
+  b.disabled=false}
+$('#loadRoster').addEventListener('click',loadRoster);
+$('#rosterTab').addEventListener('input',e=>{cfg.rosterTab=e.target.value;saveCfg()});
+$('#clearRoster').addEventListener('click',()=>{roster=[];store.set('roster',roster);renderRoster()});
+$('#rosterTab').value=cfg.rosterTab||'Siswa';renderRoster();
+document.addEventListener('change',e=>{
+  if(e.target.id!=='rName')return;const rec=records[cur];if(!rec)return;
+  const hit=findRoster(e.target.value,rec.no,rec.kelas);if(!hit)return;
+  const s=hit.s;rec.name=s.nama;e.target.value=s.nama;if(s.kelas&&!rec.kelas)rec.kelas=s.kelas;
+  rec.nameOcr=null;rec.sentDone=false;saveRecs();renderReview();toast('Dicocokkan dengan daftar siswa')});
 
 /* ---------- PWA & mulai ---------- */
 if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
