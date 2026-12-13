@@ -835,9 +835,6 @@ async function processImage(im){
       doubt=(!cl.user&&(cl.votes<4||cl.margin<th.m))||r.comps>3||r.ink>.4||r.removed>.4}
     if(s.est)doubt=true;flags[s.q]=doubt;s.doubt=doubt}
   const overlay=overlayURL(im,{slots,mw,mh});
-  // Terlalu banyak kotak yang hanya diperkirakan = posisi LJK/cahaya buruk: minta foto ulang, jangan diam-diam diterima.
-  const BATAS_EST=.10,estN=slots.filter(s=>!s.skip&&s.est).length;
-  if(activeN>0&&estN>activeN*BATAS_EST)throw fail(`${estN} dari ${activeN} kotak tidak terbaca jelas (kotak merah di foto). Foto ulang: lebih terang, tanpa bayangan, LJK rata, dan seluruh kotak masuk bingkai.`,{overlay});
   const isStd=(cols===8&&rows===5);
   const header=isStd
     ?warpCrop(im.img,Hm,-0.82,3.55,-7.55,-1.45,900).toDataURL('image/jpeg',.82)
@@ -854,12 +851,14 @@ async function processImage(im){
   return rec}
 
 async function processFile(file){
-  const im0=await loadImage(file);let firstErr=null,upErr=null;
+  const im0=await loadImage(file),errs={};
   for(const deg of[0,90,270,180]){
     try{return await processImage(rotateImg(im0,deg))}
-    catch(e){if(e.upside)upErr=upErr||e;else if(deg===0||!firstErr)firstErr=e}
+    catch(e){errs[deg]=e}
     await new Promise(r=>setTimeout(r,0))}
-  throw upErr||firstErr}
+  // Tampilkan penyebab di posisi apa adanya (0°). Pada 180° lembar tegak SELALU tampak terbalik,
+  // jadi pesan itu tidak boleh menimpa penyebab asli.
+  throw errs[0]||errs[90]||errs[270]||errs[180]}
 
 /* ---------- nilai ---------- */
 function scoreOf(r){
@@ -1491,7 +1490,7 @@ show(keyCountN()>=cfg.nPG?'scan':'key');
 
   var PETUNJUK='Paskan tepi LJK dengan bingkai (JAWABAN di atas kotak). Alas gelap polos, cahaya merata, jangan pakai flash. Ketuk layar untuk fokus.';
   var KERTAS={A4:297/210,F4:330/215};
-  var BATAS_EST=.10;                 // sama dengan batas penolakan di pemrosesan foto
+  var BATAS_BAD=.35, BATAS_WARN=.15; // porsi kotak yang belum terbaca jelas (huruf siswa yang menyentuh garis itu wajar)
   var jenis='A4', stream=null, track=null, bawaan=false, sesi=0, rect=null;
   var live=false, state='', auto=false, stabil=0, lastC=null, badSejak=0, timer=0, ambil=false, torchOn=false;
   var an=document.createElement('canvas'), anCx=an.getContext('2d',{willReadFrequently:true});
@@ -1651,7 +1650,8 @@ show(keyCountN()>=cfg.nPG?'scan':'key');
     var nPG=L.cfg.nPG, aktif=slots.filter(function(s){return s.q<Math.min(nq,nPG)});
     var ada=aktif.filter(function(s){return !s.est}).length;
     if(nq<nPG)bad.push('Baru '+nq+' dari '+nPG+' kotak terbaca. Pastikan semua kolom masuk bingkai dan terang.');
-    else if(aktif.length&&aktif.length-ada>aktif.length*BATAS_EST)bad.push('Baru '+ada+' dari '+aktif.length+' kotak terbaca jelas. Dekatkan, terangi, atau ratakan lembar.');
+    else if(aktif.length&&aktif.length-ada>aktif.length*BATAS_BAD)bad.push('Baru '+ada+' dari '+aktif.length+' kotak terbaca jelas. Dekatkan, terangi, atau ratakan lembar.');
+    else if(aktif.length&&aktif.length-ada>aktif.length*BATAS_WARN)warn.push((aktif.length-ada)+' kotak belum terbaca jelas (wajar bila tertutup tulisan). Pastikan terang dan rata.');
     // 5. kotak terpotong di tepi frame
     var tepi=mw*.6;
     if(slots.some(function(s){return s.cx<tepi||s.cy<tepi||s.cx>w-tepi||s.cy>h-tepi}))bad.push('Ada kotak yang terpotong di tepi. Geser HP ke arah lembar.');
