@@ -225,6 +225,21 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 @media (max-width:600px){input[type=text],input[type=number],input[type=search],select{font-size:16px}}
 @media (max-width:400px){.tab{font-size:11px;gap:3px}.brandin .sub{display:none}}
 .btn,.kc,.cell,.tab,.icon-btn{touch-action:manipulation}
+
+/* input manual PG */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+.seg button{min-height:46px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--surface);font:700 14px var(--font-display);cursor:pointer;color:var(--fg)}
+.seg button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#mAns{font:600 20px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;min-height:56px}
+.mprev{display:flex;flex-wrap:wrap;gap:4px}
+.mchip{position:relative;width:34px;height:38px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:6px;background:var(--surface-2);font:700 15px var(--font-mono)}
+.mchip i{position:absolute;top:1px;left:3px;font:500 8.5px var(--font-mono);color:var(--muted);font-style:normal}
+.mchip.ok{background:var(--ok-soft);border-color:var(--ok)}
+.mchip.bad{background:var(--bad-soft);border-color:var(--bad)}
+.mchip.blank{color:var(--muted)}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:var(--surface-2);font-size:13.5px}
+.mrow+.mrow{margin-top:6px}
+body.man-mode .fab{display:none}
 </style>
 </head>
 <body>
@@ -333,6 +348,11 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
 
   <!-- 2 PINDAI -->
   <section class="view" id="v-scan" hidden>
+    <div class="seg" id="scanSeg" role="group" aria-label="Cara memasukkan jawaban">
+      <button type="button" data-mode="photo" aria-pressed="true">📷 Pindai Foto</button>
+      <button type="button" data-mode="manual" aria-pressed="false">⌨️ Ketik Manual</button>
+    </div>
+    <div id="scanPhoto">
     <div class="strip">Pindai LJK (Individu atau Banyak Sekaligus)</div>
     <div class="panel">
       <p class="note" id="keyWarn" hidden>Kunci jawaban belum lengkap. Foto tetap bisa dipindai, nilai akan otomatis terhitung setelah kunci diisi. <button class="btn ghost sm" type="button" data-go="key" style="margin-left:6px;min-height:30px;padding:2px 10px;font-size:12.5px">Isi Kunci</button></p>
@@ -360,6 +380,42 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     <div class="strip" id="logStrip" hidden>Hasil Pindai <button class="btn ghost sm" id="clearLog" type="button" style="min-height:28px;padding:2px 10px;font-size:11.5px">Bersihkan Log</button></div>
     <div id="batchSum" style="margin-top:10px" hidden></div>
     <div id="scanLog" style="margin-top:10px"></div>
+    </div>
+
+    <div id="scanManual" hidden>
+      <div class="strip">Input Manual Pilihan Ganda <span class="cnt" id="mTotal">0 tersimpan</span></div>
+      <div class="panel">
+        <div class="fields">
+          <div><label class="lbl" for="mMapel">Mata Pelajaran</label><input id="mMapel" type="text" autocomplete="off" spellcheck="false" placeholder="tetap untuk semua"></div>
+          <div><label class="lbl" for="mKelas">Kelas</label><input id="mKelas" type="text" autocomplete="off" spellcheck="false" placeholder="tetap untuk semua"></div>
+        </div>
+        <div class="fields">
+          <div><label class="lbl" for="mNama">Nama Peserta</label><input id="mNama" type="text" autocomplete="off" enterkeyhint="next"></div>
+          <div><label class="lbl" for="mNo">Nomor Peserta</label><input id="mNo" type="text" autocomplete="off" enterkeyhint="next"></div>
+        </div>
+        <div>
+          <label class="lbl" for="mAns">Jawaban siswa (ketik berurutan)</label>
+          <input id="mAns" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="contoh: BCADEABCDE…">
+          <p class="hint" style="margin-top:6px"><b>A–E</b> (atau angka <b>1–5</b> di numpad). <b>-</b> atau <b>0</b> untuk kosong. Spasi diabaikan, boleh dikelompokkan per 5. Tekan <b>Enter</b> untuk lanjut ke skor essay (jika ada) lalu <b>Enter</b> lagi untuk simpan.</p>
+        </div>
+        <div id="mEsWrap" hidden>
+          <label class="lbl" for="mEs" id="mEsLbl">Skor essay</label>
+          <input id="mEs" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="contoh: 10 7.5 8 0 10" style="font-family:var(--font-mono);font-size:18px;min-height:52px">
+          <p class="hint" style="margin-top:6px" id="mEsHint"></p>
+        </div>
+        <p id="mCount" role="status"></p>
+        <div class="mprev" id="mPrev" aria-label="Pratinjau jawaban"></div>
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13.5px">
+          <input id="mAuto" type="checkbox" style="width:18px;height:18px;accent-color:var(--accent)">
+          <span>Simpan otomatis begitu jumlah jawaban sudah lengkap</span>
+        </label>
+        <button class="btn big" id="mSave" type="button" style="width:100%">Simpan (Enter)</button>
+      </div>
+      <div id="mListWrap" hidden>
+        <div class="strip">Baru Disimpan</div>
+        <div class="panel" id="mList"></div>
+      </div>
+    </div>
   </section>
 
   <!-- 3 KOREKSI -->
@@ -374,7 +430,7 @@ textarea.tsv{width:100%;min-height:120px;font:12px var(--font-mono);background:v
     <div class="panel">
       <ol class="tips" style="color:var(--fg);font-size:14px;padding-left:20px">
         <li><b>Isi Kunci (Tab 1)</b> — Ketik kunci <code>A–E</code> (1–40) atau ketuk kotak, lalu cek jumlah soal &amp; bobot.</li>
-        <li><b>Pindai LJK (Tab 2)</b> — Foto langsung (HP) atau pilih/tarik banyak file sekaligus (HP/Laptop). Pastikan tegak, terang, dan seluruh kotak masuk foto.</li>
+        <li><b>Pindai LJK (Tab 2)</b> — Foto langsung (HP) atau pilih/tarik banyak file sekaligus (HP/Laptop). Pastikan tegak, terang, dan seluruh kotak masuk foto. Atau pilih <b>⌨️ Ketik Manual</b>: ketik jawaban PG siswa berurutan (A–E, atau 1–5 di numpad) lalu tekan <b>Enter</b>, tanpa klik, skor essay juga bisa diketik di form yang sama.</li>
         <li><b>Cek &amp; Simpan (Tab 3)</b> — Pastikan Nama/No/Mapel/Kelas benar, periksa kotak bertanda <b style="color:var(--warn)">?</b>, isi skor essay (jika ada), lalu klik <b>Selesai &amp; Simpan</b>.</li>
         <li><b>Ekspor Rekap (Tab 4)</b> — Lihat nilai &amp; ketuntasan, lalu klik <b>Unduh CSV</b>, <b>Salin untuk Excel</b>, atau <b>Kirim ke Sheet</b>.</li>
       </ol>
@@ -877,6 +933,7 @@ function show(v){
   if(v!=='guide')lastView=v;
   view=v;$$('.view').forEach(e=>e.hidden=e.id!=='v-'+v);$$('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.view===v)));
   if(v==='key')renderKey();if(v==='scan')renderScan();if(v==='rev')renderReview();if(v==='rec')renderRecap();
+  document.body.classList.toggle('man-mode',v==='scan'&&cfg.scanMode==='manual');
   badge();window.scrollTo(0,0)}
 function badge(){const n=records.reduce((a,r)=>a+doubtCount(r),0),e=$('#nDoubt');e.hidden=!n;e.textContent=n}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)show(b.dataset.view)});
@@ -932,6 +989,7 @@ $('#resetTrain').addEventListener('click',()=>{samples=[];userTpl=[];store.set('
 
 /* ---------- 2 pindai (individu & massal) ---------- */
 function renderScan(){
+  applyScanMode();
   $('#keyWarn').hidden=keyCountN()>=cfg.nPG;
   $('#logStrip').hidden=!log.length;
   const okItems=log.filter(j=>j.ok),failItems=log.filter(j=>!j.ok);
@@ -991,6 +1049,103 @@ const dz=$('#dropzone');
 ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drag')}));
 dz.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files)handleFiles(e.dataTransfer.files)});
 
+/* ---------- input manual pilihan ganda ---------- */
+let manualLog=[],armShort=false;
+function parseAns(str){
+  const out=[];
+  for(const ch of String(str).toUpperCase()){
+    if(LET.includes(ch))out.push(ch);
+    else if(ch>='1'&&ch<='5')out.push(LET[+ch-1]);
+    else if('-._?0'.includes(ch))out.push('');
+  }
+  return out}
+function parseEssay(str){
+  const mx=cfg.maxEssay,out=[];
+  for(let t of String(str).trim().split(/[\s;]+/)){
+    if(!t)continue;
+    const l=t.toLowerCase();
+    if(l==='p'){out.push(mx);continue}
+    if(l==='h'){out.push(mx/2);continue}
+    const v=parseFloat(t.replace(',','.'));
+    out.push(isNaN(v)?null:Math.min(mx,Math.max(0,v)))}
+  return out}
+function applyScanMode(){
+  const man=cfg.scanMode==='manual';
+  $('#scanPhoto').hidden=man;$('#scanManual').hidden=!man;
+  $$('#scanSeg button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.mode==='manual')===man)));
+  document.body.classList.toggle('man-mode',man&&view==='scan');
+  if(!man)return;
+  if(document.activeElement!==$('#mMapel'))$('#mMapel').value=cfg.manMapel||'';
+  if(document.activeElement!==$('#mKelas'))$('#mKelas').value=cfg.manKelas||'';
+  $('#mAuto').checked=!!cfg.manAuto;
+  renderManual()}
+function renderManual(){
+  const a=parseAns($('#mAns').value),n=cfg.nPG;let ok=0;
+  $('#mPrev').innerHTML=Array.from({length:n},(_,q)=>{
+    const x=a[q]||'',k=cfg.key[q],typed=q<a.length;
+    const st=!typed?'':(!x?'blank':(k?(x===k?'ok':'bad'):''));
+    if(x&&k&&x===k)ok++;
+    return`<span class="mchip ${st}"><i>${q+1}</i>${typed?(x||'–'):''}</span>`}).join('');
+  const extra=a.length-n;
+  $('#mCount').innerHTML=`<b>${Math.min(a.length,n)}/${n}</b> terketik · benar <b>${ok}</b>`
+    +(extra>0?` · <span style="color:var(--bad)">kelebihan ${extra}, diabaikan</span>`:'')
+    +(keyCountN()<n?` · <span style="color:var(--warn)">kunci belum lengkap</span>`:'');
+  const E=cfg.nEssay;$('#mEsWrap').hidden=E<=0;
+  if(E>0){
+    const es=parseEssay($('#mEs').value),got=es.slice(0,E).filter(v=>v!=null);
+    $('#mEsLbl').textContent=`Skor essay (${E} soal, maks ${cfg.maxEssay} tiap soal)`;
+    $('#mEsHint').innerHTML=`Pisahkan dengan spasi, urut Essay 1–${E}. Desimal pakai titik atau koma. <b>p</b> = penuh, <b>h</b> = setengah. <b>${got.length}/${E}</b> terisi · jumlah <b>${fmt(got.reduce((x,y)=>x+y,0))}</b>/${E*cfg.maxEssay}`
+      +(es.length>E?` · <span style="color:var(--bad)">kelebihan ${es.length-E}, diabaikan</span>`:'')}
+  $('#mTotal').textContent=records.filter(r=>r.manual).length+' tersimpan';
+  const wrap=$('#mListWrap');wrap.hidden=!manualLog.length;
+  if(manualLog.length){
+    const left=records.filter(r=>!r.done).length;
+    $('#mList').innerHTML=manualLog.map(j=>`<div class="mrow"><span><b>${esc(j.name)}</b>${j.no?` <span class="hint mono">${esc(j.no)}</span>`:''}<br><span class="hint mono">benar ${j.ok}/${j.n}${j.short?' · jawaban kurang':''}${j.es!=null?` · essay ${j.es}`:''}</span></span><button type="button" class="btn ghost sm" data-man-open="${esc(j.id)}">Buka</button></div>`).join('')
+      +`<div class="row" style="margin-top:12px">${cfg.nEssay>0&&left?`<button class="btn" type="button" id="mGoRev">Lanjut isi essay (${left} belum)</button>`:`<button class="btn" type="button" id="mGoRec">Lihat Rekap</button>`}</div>`}}
+function saveManual(){
+  const n=cfg.nPG,a=parseAns($('#mAns').value);
+  if(!a.length){toast('Ketik jawaban dulu');return}
+  if(a.length<n&&!armShort){armShort=true;toast(`Baru ${a.length} dari ${n} jawaban. Tekan Enter lagi untuk tetap simpan (sisanya kosong).`,3500);return}
+  armShort=false;
+  const nm=$('#mNama').value.trim();
+  const rec={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+    name:nm||('Siswa '+(records.length+1)),no:$('#mNo').value.trim(),
+    mapel:$('#mMapel').value.trim().toUpperCase(),kelas:$('#mKelas').value.trim().toUpperCase(),
+    nq:n,cols:8,rows:5,answers:Array.from({length:MAXQ},(_,i)=>i<n?(a[i]||''):''),
+    essay:Array(10).fill(null),done:false,ts:Date.now(),mem:null,manual:true};
+  const E=cfg.nEssay;
+  if(E>0)parseEssay($('#mEs').value).slice(0,E).forEach((v,i)=>{rec.essay[i]=v});
+  rec.done=scoreOf(rec).complete;
+  records.push(rec);saveRecs();
+  const sc=scoreOf(rec);
+  manualLog.unshift({id:rec.id,name:rec.name,no:rec.no,ok:sc.ok,n:sc.n,short:a.length<n,es:E>0?(sc.scored?`${fmt(sc.sum)}/${E*cfg.maxEssay}${sc.complete?'':' (belum lengkap)'}`:'belum diisi'):null});manualLog=manualLog.slice(0,5);
+  $('#mNama').value='';$('#mNo').value='';$('#mAns').value='';$('#mEs').value='';
+  renderManual();badge();
+  toast(`Tersimpan: ${rec.name} · benar ${sc.ok}/${sc.n}`);
+  if(rec.done)autoSend(rec);
+  $('#mNama').focus()}
+$('#scanSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  cfg.scanMode=b.dataset.mode;saveCfg();applyScanMode();
+  if(cfg.scanMode==='manual')$('#mNama').focus()});
+$('#mAns').addEventListener('input',()=>{
+  armShort=false;renderManual();
+  if(cfg.manAuto&&parseAns($('#mAns').value).length>=cfg.nPG){if(cfg.nEssay>0)$('#mEs').focus();else saveManual()}});
+$('#mEs').addEventListener('input',()=>{renderManual();if(cfg.manAuto){const e=parseEssay($('#mEs').value).filter(v=>v!=null);if(e.length>=cfg.nEssay&&/\s$/.test($('#mEs').value))saveManual()}});
+$('#mEs').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveManual()}});
+$('#mMapel').addEventListener('input',e=>{const t=e.target,a=t.selectionStart,b=t.selectionEnd;t.value=t.value.toUpperCase();t.setSelectionRange(a,b);cfg.manMapel=t.value;saveCfg()});
+$('#mKelas').addEventListener('input',e=>{const t=e.target,a=t.selectionStart,b=t.selectionEnd;t.value=t.value.toUpperCase();t.setSelectionRange(a,b);cfg.manKelas=t.value;saveCfg()});
+$('#mAuto').addEventListener('change',e=>{cfg.manAuto=e.target.checked;saveCfg()});
+$('#mSave').addEventListener('click',saveManual);
+[['mMapel','mKelas'],['mKelas','mNama'],['mNama','mNo'],['mNo','mAns']].forEach(([from,to])=>
+  $('#'+from).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#'+to).focus()}}));
+$('#mAns').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(cfg.nEssay>0&&parseAns($('#mAns').value).length>=cfg.nPG)$('#mEs').focus();else saveManual()}});
+$('#scanManual').addEventListener('click',e=>{
+  const o=e.target.closest('[data-man-open]');
+  if(o){cur=records.findIndex(r=>r.id===o.dataset.manOpen);if(cur>=0)show('rev');return}
+  if(e.target.closest('#mGoRev')){const nx=records.findIndex(r=>!r.done);cur=nx>=0?nx:records.length-1;show('rev');return}
+  if(e.target.closest('#mGoRec'))show('rec')});
+
 /* ---------- 3 koreksi ---------- */
 function cellHTML(rec,q){
   const m=rec.mem,a=rec.answers[q],k=cfg.key[q],d=m&&m.flags[q];
@@ -1008,6 +1163,7 @@ function renderReview(){
   if(cfg.nEssay>0){
     es=`<div class="strip">Essay <span class="cnt">${sc.scored}/${cfg.nEssay} dinilai</span></div><div class="panel">`;
     if(m&&m.essay){es+=`<p class="hint">Geser untuk membaca jawaban essay siswa, perbesar dengan penggeser.</p><input type="range" id="zoom" min="100" max="300" step="10" value="100" aria-label="Perbesar tulisan"><div class="pan" id="pan"><img id="essayImg" src="${m.essay}" alt="Area jawaban essay siswa" style="width:100%"></div>`}
+    else if(rec.manual)es+=`<p class="hint">Input manual: isi skor tiap soal essay di bawah.</p>`;
     else es+=`<p class="note">Foto tidak disimpan setelah aplikasi ditutup, jadi essay tidak bisa dilihat lagi. Skor yang sudah diisi tetap tersimpan.</p>`;
     for(let i=0;i<cfg.nEssay;i++){const v=rec.essay[i];
       es+=`<div class="es"><span class="q">Essay ${i+1}</span><div class="ctl"><button type="button" class="btn ghost sm" data-es="${i}" data-set="0">0</button><button type="button" class="btn ghost sm" data-es="${i}" data-set="half">½</button><button type="button" class="btn ghost sm" data-es="${i}" data-set="full">Penuh</button><input type="number" inputmode="decimal" min="0" max="${cfg.maxEssay}" step="0.5" data-esin="${i}" value="${v==null?'':v}" aria-label="Skor essay ${i+1}"><span class="hint">/ ${cfg.maxEssay}</span></div></div>`}
@@ -1115,7 +1271,9 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Backspace'||e.key==='Delete'||e.key==='-'||e.key===' '){e.preventDefault();pickLetter('')}});
 
 /* ---------- 4 rekap & analisis ---------- */
-let recFilter='';
+let recFilter='';const sel=new Set();
+function delRecs(ids){const set=new Set(ids);records=records.filter(r=>!set.has(r.id));ids.forEach(i=>sel.delete(i));
+  cur=records.length?Math.min(Math.max(cur,0),records.length-1):-1;saveRecs();badge()}
 function tableData(){
   const head=['No','Nama','No Peserta','Mata Pelajaran','Kelas','PG benar','Nilai PG','Nilai essay','Nilai akhir','Status'];
   const rows=records.map((r,i)=>{const s=scoreOf(r);return[i+1,r.name,r.no,r.mapel||'',r.kelas||'',s.ok+'/'+s.n,fmt(s.pg),cfg.nEssay?fmt(s.complete?s.essPct:null):'-',fmt(s.nilai),r.done&&s.complete?'selesai':'belum']});
@@ -1128,6 +1286,7 @@ function hardest(){
 function renderRecap(){
   const root=$('#v-rec');
   if(!records.length){root.innerHTML=`<div class="strip">Rekap &amp; Analisis Kelas</div><div class="panel"><p>Belum ada LJK. Hasil koreksi muncul di sini.</p><button class="btn" type="button" data-go="scan">Ke Pindai</button></div>`;return}
+  [...sel].forEach(id=>{if(!records.some(r=>r.id===id))sel.delete(id)});
   const sc=records.map(scoreOf),vals=sc.map(s=>s.nilai),prov=sc.filter(s=>!s.complete).length;
   const mean=vals.reduce((a,b)=>a+b,0)/vals.length,med=median(vals),kkm=Number(cfg.kkm??75);
   const tuntas=vals.filter(v=>v>=kkm).length,pctTuntas=tuntas/vals.length*100;
@@ -1152,9 +1311,14 @@ function renderRecap(){
     </div>
     ${prov?`<p class="note">${prov} LJK masih bernilai sementara karena essay belum lengkap dinilai.</p>`:''}
     <div><input type="search" id="recSearch" value="${esc(recFilter)}" placeholder="Cari nama, nomor peserta, mapel, atau kelas…" aria-label="Cari siswa"></div>
-    <div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Mapel / Kelas</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th></tr></thead><tbody>${filtered.map(({r,i,s})=>{
+    <div class="row" style="align-items:center">
+      <button class="btn ghost sm" type="button" id="selAll">Pilih semua yang tampil</button>
+      <button class="btn ghost sm" type="button" id="selNone" ${sel.size?'':'disabled'}>Batal pilih</button>
+      <button class="btn warn sm" type="button" id="delSel" ${sel.size?'':'disabled'}>Hapus terpilih (${sel.size})</button>
+    </div>
+    <div class="tw"><table><thead><tr><th><span class="vh">Pilih</span></th><th>No</th><th>Nama</th><th>Mapel / Kelas</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th><th><span class="vh">Hapus</span></th></tr></thead><tbody>${filtered.map(({r,i,s})=>{
       const mk=[r.mapel,r.kelas].filter(Boolean).join(' · ');
-      return`<tr><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.no?`<div class="hint mono" style="font-size:11px">${esc(r.no)}</div>`:''}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td></tr>`}).join('')}</tbody></table></div>
+      return`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Pilih ${esc(r.name||'Siswa')}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.no?`<div class="hint mono" style="font-size:11px">${esc(r.no)}</div>`:''}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td><td><button type="button" class="btn ghost sm" data-del-rec="${esc(r.id)}" aria-label="Hapus ${esc(r.name||'Siswa')}">🗑</button></td></tr>`}).join('')}</tbody></table></div>
     <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}${sheetId()?`<a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${sheetId()}/edit" target="_blank" rel="noopener">↗️ Buka Spreadsheet</a>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn">Unduh CSV</button></div>
     ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'info')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Target: '+(sheetId()||'Sheet Skrip')+' · Tab: '+((cfg.sheetTab||'Hasil').trim()||'Hasil'))}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
@@ -1162,8 +1326,15 @@ function renderRecap(){
   </div>
   ${hard.length?`<div class="strip">Analisis Butir Soal (Paling Banyak Salah)</div><div class="panel">${hard.map(h=>`<p><b class="mono">No ${h.q+1}</b> · <b>${fmt(h.pct)}%</b> salah · kunci <b class="mono">${cfg.key[h.q]}</b>${h.top?` · pengecoh terbanyak <b class="mono">${h.top}</b>`:''}</p>`).join('')}</div>`:''}`}
 $('#v-rec').addEventListener('input',e=>{if(e.target.id==='recSearch'){recFilter=e.target.value;renderRecap();const inp=$('#recSearch');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}});
+$('#v-rec').addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(!c)return;if(c.checked)sel.add(c.dataset.sel);else sel.delete(c.dataset.sel);renderRecap()});
+function armBtn(b,label){if(b.dataset.arm)return true;b.dataset.arm='1';const old=b.textContent;b.textContent=label;b.classList.add('warn');
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=old;if(!b.id)b.classList.remove('warn')}},3000);return false}
 $('#v-rec').addEventListener('click',async e=>{
   const t=e.target;
+  const dr=t.closest('[data-del-rec]');if(dr){if(armBtn(dr,'Yakin?')){delRecs([dr.dataset.delRec]);renderRecap();toast('LJK dihapus')}return}
+  if(t.closest('#selAll')){const q=recFilter.trim().toLowerCase();records.filter(r=>!q||[r.name,r.no,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q))).forEach(r=>sel.add(r.id));renderRecap();return}
+  if(t.closest('#selNone')){sel.clear();renderRecap();return}
+  const ds=t.closest('#delSel');if(ds){if(armBtn(ds,'Ketuk lagi: hapus '+sel.size+' LJK')){const n=sel.size;delRecs([...sel]);renderRecap();toast(n+' LJK dihapus')}return}
   if(t.closest('[data-go]')){show(t.closest('[data-go]').dataset.go);return}
   const rb=t.closest('[data-rec]');if(rb){cur=+rb.dataset.rec;show('rev');return}
   if(t.closest('#resendBtn')){if(!records.length){toast('Belum ada LJK');return}records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs();const b=t.closest('#resendBtn'),list=unsent();b.disabled=true;b.textContent='Mengirim…';try{await sendRecords(list);lastSend={ok:true,msg:list.length+' LJK dikirim ulang pukul '+stamp()+'.'}}catch(err){lastSend={ok:false,msg:'Gagal pukul '+stamp()+': '+(err.message||'tidak tersambung')}}renderRecap();return}
