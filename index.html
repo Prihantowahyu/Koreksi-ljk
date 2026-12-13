@@ -1042,6 +1042,22 @@ rev.addEventListener('input',e=>{
   else if(t.id==='zoom'){$('#essayImg').style.width=t.value+'%'}
   else if(t.dataset.esin!==undefined){const v=t.value===''?null:Math.min(cfg.maxEssay,Math.max(0,parseFloat(t.value)||0));rec.essay[+t.dataset.esin]=v;saveRecs();refreshScore()}});
 rev.addEventListener('change',e=>{if(e.target.id==='recSel'){cur=+e.target.value;renderReview();window.scrollTo(0,0)}});
+/* ---------- pilih semua saat kolom identitas diklik ---------- */
+const ID_FIELDS='#rName,#rNo,#rMapel,#rKelas';
+let justFocused=null;
+rev.addEventListener('focusin',e=>{
+  const t=e.target;
+  if(!t.matches(ID_FIELDS))return;
+  justFocused=t;
+  setTimeout(()=>{if(document.activeElement===t)t.setSelectionRange(0,t.value.length)},50);
+});
+rev.addEventListener('mouseup',e=>{
+  if(e.target===justFocused){
+    e.preventDefault(); // agar blok teks tidak hilang saat klik dilepas
+    justFocused.select();
+    justFocused=null;
+  }
+});
 
 /* ---------- editor huruf ---------- */
 let edQ=-1,queue=[],qi=0,inQ=false;
