@@ -898,7 +898,7 @@ async function detectIdentityGeneric(im,Hm,cols,rows){
     const lines=(data&&data.text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     for(const ln of lines){
       const mN=ln.match(/(?:nama(?:\s*peserta)?)\s*[:\-]\s*(.+)/i);if(mN&&!name)name=mN[1].trim();
-      const mNo=ln.match(/(?:no(?:mor)?(?:\s*peserta|\s*ujian)?)\s*[:\-]\s*([A-Z0-9.\-\/ ]+)/i);if(mNo&&!no)no=mNo[1].trim();
+      
       const mMp=ln.match(/(?:mata\s*pelajaran|mapel)\s*[:\-]\s*(.+)/i);if(mMp&&!mapel)mapel=mMp[1].trim();
       const mKl=ln.match(/(?:kelas)\s*[:\-]\s*(.+)/i);if(mKl&&!kelas)kelas=mKl[1].trim();
     }
@@ -918,7 +918,7 @@ async function detectIdentity(im,bin,Hm,mh,cols,rows){
       const cRombel=prepOcrCanvas(warpCrop(im.img,Hm,0.48,3.35,-3.22,-1.85,520),2,true);
       // berurutan: satu worker, tiap bidang punya whitelist/mode sendiri (paralel = parameter saling menimpa)
       const rName=await ocrField(worker,cName,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .\'-',7);
-      const rNo=await ocrField(worker,cNo,'0123456789-.',7);
+      const rNo='';
       const rMapel=await ocrField(worker,cMapel,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .-/',7);
       const rRombel=await ocrField(worker,cRombel,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -',6);
       name=rName.replace(/^[^A-Za-z]+|[^A-Za-z.]+$/g,'').replace(/\s+/g,' ').trim();
@@ -1117,7 +1117,7 @@ async function handleFilesRun(files){
     await new Promise(r=>setTimeout(r,30));
     try{const rec=await processFile(files[i]);records.push(rec);okN++;lastId=rec.id;
       const sc=scoreOf(rec),d=doubtCount(rec);
-      const idInfo=[rec.no,rec.mapel,rec.kelas].filter(Boolean).join(' · ');
+      const idInfo=[rec.mapel,rec.kelas].filter(Boolean).join(' · ');
       log.unshift({ok:true,id:rec.id,name:rec.name,kelas:rec.kelas,doubt:d,overlay:rec.mem.overlay,
         summary:`${idInfo?esc(idInfo)+'<br>':''}Benar <b>${sc.ok}/${sc.n}</b>. ${d?`<span style="color:var(--warn)"><b>${d} jawaban perlu dicek.</b></span>`:'Semua huruf terbaca yakin.'}`})}
     catch(err){log.unshift({ok:false,name:files[i].name||('Foto '+(i+1)),msg:err.message||'Foto gagal diproses.',overlay:err.overlay})}}
@@ -1188,7 +1188,7 @@ function renderManual(){
   const wrap=$('#mListWrap');wrap.hidden=!manualLog.length;
   if(manualLog.length){
     const left=records.filter(r=>!r.done).length;
-    $('#mList').innerHTML=manualLog.map(j=>`<div class="mrow"><span><b>${esc(j.name)}</b>${j.no?` <span class="hint mono">${esc(j.no)}</span>`:''}<br><span class="hint mono">benar ${j.ok}/${j.n}${j.short?' · jawaban kurang':''}${j.es!=null?` · essay ${j.es}`:''}</span></span><button type="button" class="btn ghost sm" data-man-open="${esc(j.id)}">Buka</button></div>`).join('')
+    $('#mList').innerHTML=manualLog.map(j=>`<div class="mrow"><span><b>${esc(j.name)}</b><br><span class="hint mono">benar ${j.ok}/${j.n}${j.short?' · jawaban kurang':''}${j.es!=null?` · essay ${j.es}`:''}</span></span><button type="button" class="btn ghost sm" data-man-open="${esc(j.id)}">Buka</button></div>`).join('')
       +`<div class="row" style="margin-top:12px">${cfg.nEssay>0&&left?`<button class="btn" type="button" id="mGoRev">Lanjut isi essay (${left} belum)</button>`:`<button class="btn" type="button" id="mGoRec">Lihat Rekap</button>`}</div>`}}
 function saveManual(){
   const n=cfg.nPG,a=parseAns($('#mAns').value);
@@ -1364,14 +1364,53 @@ let recFilter='';const sel=new Set();
 function delRecs(ids){const set=new Set(ids);records=records.filter(r=>!set.has(r.id));ids.forEach(i=>sel.delete(i));
   cur=records.length?Math.min(Math.max(cur,0),records.length-1):-1;saveRecs();badge()}
 function tableData(){
-  const head=['No','Nama','No Peserta','Mata Pelajaran','Kelas','PG benar','Nilai PG','Nilai essay','Nilai akhir','Status'];
-  const rows=records.map((r,i)=>{const s=scoreOf(r);return[i+1,r.name,r.no,r.mapel||'',r.kelas||'',s.ok+'/'+s.n,fmt(s.pg),cfg.nEssay?fmt(s.complete?s.essPct:null):'-',fmt(s.nilai),r.done&&s.complete?'selesai':'belum']});
+  const head=['No','Nama','Mata Pelajaran','Kelas','PG benar','Nilai PG','Nilai essay','Nilai akhir','Status'];
+  const rows=records.map((r,i)=>{const s=scoreOf(r);return[i+1,r.name,r.mapel||'',r.kelas||'',s.ok+'/'+s.n,fmt(s.pg),cfg.nEssay?fmt(s.complete?s.essPct:null):'-',fmt(s.nilai),r.done&&s.complete?'selesai':'belum']});
   return{head,rows}}
 function hardest(){
   const out=[];for(let q=0;q<cfg.nPG;q++){const k=cfg.key[q];if(!k||records.length<1)continue;let w=0;const c={};
     for(const r of records){const a=r.answers[q];if(a!==k){w++;if(a)c[a]=(c[a]||0)+1}}
     const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];out.push({q,pct:w/records.length*100,top:top?top[0]:''})}
   return out.filter(x=>x.pct>=25).sort((a,b)=>b.pct-a.pct).slice(0,8)}
+/* ---------- pemeriksaan data rekap: nama, ganda, belum terkoreksi, kunci, cadangan ---------- */
+const hasRealName=x=>!!x.name&&!/^Siswa \d+$/.test(x.name);
+const nameOk=x=>!roster.length||!hasRealName(x)?true:roster.some(s=>normNm(s.nama)===normNm(x.name));
+function dupIds(){const m={};records.forEach(x=>{if(!hasRealName(x))return;const k=normNm(x.name)+'|'+normK(x.kelas);(m[k]=m[k]||[]).push(x.id)});
+  const s=new Set();Object.values(m).forEach(a=>{if(a.length>1)a.forEach(i=>s.add(i))});return s}
+function missingStudents(){
+  if(!roster.length)return[];
+  const ks=new Set(records.map(x=>normK(x.kelas)).filter(Boolean)),done=new Set(records.map(x=>normNm(x.name)));
+  return roster.filter(s=>(!ks.size||ks.has(normK(s.kelas)))&&!done.has(normNm(s.nama)))}
+function keyWarn(){
+  const out=[];if(records.length<5)return out;
+  for(let q=0;q<cfg.nPG;q++){const k=cfg.key[q];if(!k)continue;let ans=0,wr=0;const c={};
+    for(const x of records){const a=x.answers[q];if(!a)continue;ans++;if(a!==k){wr++;c[a]=(c[a]||0)+1}}
+    if(ans<5||wr/ans<0.9)continue;
+    const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];
+    if(top&&top[1]/ans>=0.6)out.push({q:q+1,pct:Math.round(wr/ans*100),key:k,top:top[0]})}
+  return out}
+function backupWarn(){
+  let t=0;try{t=+JSON.parse(localStorage.getItem(LS+'lastBackup')||'0')||0}catch(_){}
+  const n=records.filter(x=>(x.ts||0)>t).length;
+  if(!n)return'';
+  if(!t)return'Data ini belum pernah dicadangkan.';
+  return n>=20?n+' LJK baru sejak cadangan terakhir.':''}
+function recapWarnHTML(){
+  let o='';
+  const dd=dupIds();
+  if(dd.size)o+=`<p class="note err">⚠ ${dd.size} LJK memiliki nama dan kelas yang sama (kemungkinan ter-scan dua kali). Periksa yang bertanda “ganda”.</p>`;
+  const nv=records.filter(x=>!nameOk(x)).length;
+  if(nv)o+=`<p class="note">${nv} nama belum cocok dengan daftar siswa (bertanda “nama?”). Buka LJK-nya lalu pilih nama dari saran.</p>`;
+  const kw=keyWarn();
+  if(kw.length)o+=`<p class="note err">⚠ Cek kunci jawaban: ${kw.map(w=>`soal ${w.q} salah ${w.pct}% (kunci ${w.key}, kebanyakan memilih ${w.top})`).join('; ')}.</p>`;
+  const ms=missingStudents();
+  if(ms.length)o+=`<details class="note"><summary>${ms.length} siswa belum terkoreksi</summary><div style="margin-top:6px">${ms.map(s=>esc(s.nama)+(s.kelas?' <span class="hint">('+esc(s.kelas)+')</span>':'')).join('<br>')}</div></details>`;
+  const bw=backupWarn();
+  o+=`<div class="row" style="align-items:center"><button class="btn ${bw?'':'ghost'} sm" type="button" id="bkSave2">Cadangkan Data</button>${bw?`<span class="hint" style="color:var(--warn)">${esc(bw)}</span>`:''}</div>`;
+  return o}
+function nameTag(x){let t='';if(!nameOk(x))t+=' <span class="tag">nama?</span>';if(dupSet.has(x.id))t+=' <span class="tag">ganda</span>';return t}
+let dupSet=new Set();
+document.addEventListener('click',e=>{if(e.target.closest('#bkSave2')){const b=$('#bkSave');if(b)b.click()}});
 function renderRecap(){
   const root=$('#v-rec');
   if(!records.length){root.innerHTML=`<div class="strip">Rekap &amp; Analisis Kelas</div><div class="panel"><p>Belum ada LJK. Hasil koreksi muncul di sini.</p><button class="btn" type="button" data-go="scan">Ke Pindai</button></div>`;return}
@@ -1381,7 +1420,8 @@ function renderRecap(){
   const tuntas=vals.filter(v=>v>=kkm).length,pctTuntas=tuntas/vals.length*100;
   const b85=vals.filter(v=>v>=85).length,b75=vals.filter(v=>v>=75&&v<85).length,b60=vals.filter(v=>v>=60&&v<75).length,b0=vals.filter(v=>v<60).length;
   const q=recFilter.trim().toLowerCase();
-  const filtered=records.map((r,i)=>({r,i,s:sc[i]})).filter(({r})=>!q||[r.name,r.no,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q)));
+  const filtered=records.map((r,i)=>({r,i,s:sc[i]})).filter(({r})=>!q||[r.name,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q)));
+  dupSet=dupIds();
   root.innerHTML=`<div class="strip">Rekap Kelas <span class="cnt">${records.length} LJK</span></div>
   <div class="panel">
     <div class="stats">
@@ -1398,7 +1438,8 @@ function renderRecap(){
       <div class="dist-row"><span class="mono">&lt; 60</span><div class="dist-bar"><div class="dist-fill bad" style="width:${b0/vals.length*100}%"></div></div><span class="mono">${b0}</span></div>
     </div>
     ${prov?`<p class="note">${prov} LJK masih bernilai sementara karena essay belum lengkap dinilai.</p>`:''}
-    <div><input type="search" id="recSearch" value="${esc(recFilter)}" placeholder="Cari nama, nomor peserta, mapel, atau kelas…" aria-label="Cari siswa"></div>
+    ${recapWarnHTML()}
+    <div><input type="search" id="recSearch" value="${esc(recFilter)}" placeholder="Cari nama, mapel, atau kelas…" aria-label="Cari siswa"></div>
     <div class="row" style="align-items:center">
       <button class="btn ghost sm" type="button" id="selAll">Pilih semua yang tampil</button>
       <button class="btn ghost sm" type="button" id="selNone" ${sel.size?'':'disabled'}>Batal pilih</button>
@@ -1406,7 +1447,7 @@ function renderRecap(){
     </div>
     <div class="tw"><table><thead><tr><th><span class="vh">Pilih</span></th><th>No</th><th>Nama</th><th>Mapel / Kelas</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th><th><span class="vh">Hapus</span></th></tr></thead><tbody>${filtered.map(({r,i,s})=>{
       const mk=[r.mapel,r.kelas].filter(Boolean).join(' · ');
-      return`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Pilih ${esc(r.name||'Siswa')}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${r.no?`<div class="hint mono" style="font-size:11px">${esc(r.no)}</div>`:''}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td><td><button type="button" class="btn ghost sm" data-del-rec="${esc(r.id)}" aria-label="Hapus ${esc(r.name||'Siswa')}">🗑</button></td></tr>`}).join('')}</tbody></table></div>
+      return`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Pilih ${esc(r.name||'Siswa')}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${nameTag(r)}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td><td><button type="button" class="btn ghost sm" data-del-rec="${esc(r.id)}" aria-label="Hapus ${esc(r.name||'Siswa')}">🗑</button></td></tr>`}).join('')}</tbody></table></div>
     <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}${sheetId()?`<a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${sheetId()}/edit" target="_blank" rel="noopener">↗️ Buka Spreadsheet</a>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn">Unduh CSV</button></div>
     ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'info')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Target: '+(sheetId()||'Sheet Skrip')+' · Tab: '+((cfg.sheetTab||'Hasil').trim()||'Hasil'))}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
@@ -1572,7 +1613,7 @@ function armBtn(b,label){if(b.dataset.arm)return true;b.dataset.arm='1';const ol
 $('#v-rec').addEventListener('click',async e=>{
   const t=e.target;
   const dr=t.closest('[data-del-rec]');if(dr){if(armBtn(dr,'Yakin?')){delRecs([dr.dataset.delRec]);renderRecap();toast('LJK dihapus')}return}
-  if(t.closest('#selAll')){const q=recFilter.trim().toLowerCase();records.filter(r=>!q||[r.name,r.no,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q))).forEach(r=>sel.add(r.id));renderRecap();return}
+  if(t.closest('#selAll')){const q=recFilter.trim().toLowerCase();records.filter(r=>!q||[r.name,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q))).forEach(r=>sel.add(r.id));renderRecap();return}
   if(t.closest('#selNone')){sel.clear();renderRecap();return}
   const ds=t.closest('#delSel');if(ds){if(armBtn(ds,'Ketuk lagi: hapus '+sel.size+' LJK')){const n=sel.size;delRecs([...sel]);renderRecap();toast(n+' LJK dihapus')}return}
   if(t.closest('[data-go]')){show(t.closest('[data-go]').dataset.go);return}
@@ -1731,14 +1772,15 @@ function parseRoster(vals){
   let iN=h.findIndex(c=>/nama/.test(c)),iK=h.findIndex(c=>/(kelas|rombel)/.test(c)),start=1;
   if(iN<0){iN=0;iK=1;start=0}
   return rows.slice(start).map(r=>({nama:String(r[iN]||'').replace(/\s+/g,' ').trim(),kelas:iK>=0?String(r[iK]||'').trim().toUpperCase():''})).filter(x=>x.nama)}
+const AUTO_MIN=0.85; /* di bawah ini hanya disarankan (chip), tidak diganti otomatis */
 function findRoster(name,no,kelas){
   if(!roster.length)return null;
   const nm=normNm(name);if(nm.length<3)return null;
   const k=normK(kelas);
   const pick=list=>{
     const sc=list.map(s=>({s,v:nameSim(name,s.nama)})).sort((a,b)=>b.v-a.v),b=sc[0],c=sc[1];
-    if(!b||b.v<0.78)return null;
-    if(c&&c.v>=0.78&&b.v-c.v<0.04&&normNm(c.s.nama)!==normNm(b.s.nama))return null;
+    if(!b||b.v<AUTO_MIN)return null;
+    if(c&&c.v>=AUTO_MIN&&b.v-c.v<0.04&&normNm(c.s.nama)!==normNm(b.s.nama))return null;
     return{s:b.s,by:'nama',score:Math.min(1,b.v)}};
   if(k){const same=roster.filter(x=>normK(x.kelas)===k);if(same.length){const h=pick(same);if(h)return h}}
   return pick(roster)}
@@ -1782,7 +1824,14 @@ document.addEventListener('change',e=>{
   rec.nameOcr=null;rec.sentDone=false;saveRecs();renderReview();toast('Dicocokkan dengan daftar siswa')});
 
 /* ---------- PWA & mulai ---------- */
-if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+if('serviceWorker'in navigator){
+  /* cek versi baru tiap aplikasi dibuka / kembali aktif; muat ulang otomatis saat versi baru siap */
+  let hadSW=!!navigator.serviceWorker.controller,reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW){hadSW=true;return}if(reloaded)return;reloaded=true;toast('Versi baru dipasang, memuat ulang…');setTimeout(()=>location.reload(),600)});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+    reg.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})});
+  }).catch(()=>{}))}
 let deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;$('#installBtn').hidden=false});
 $('#installBtn').addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$('#installBtn').hidden=true});
@@ -2748,7 +2797,7 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   function status(){
     if(!hint)return;
     var n=getRoster().length;
-    if(n){hint.innerHTML='✓ '+n+' nama siswa tersedia. Ketik beberapa huruf lalu ketuk nama yang muncul, atau biarkan dikoreksi otomatis.';hint.style.color=''}
+    if(n){var c=J().cfg||{},w=c.rosterAt?' (dimuat '+new Date(c.rosterAt).toLocaleDateString('id-ID')+')':'';hint.innerHTML='✓ '+n+' siswa dimuat'+w+'. Ketik beberapa huruf lalu ketuk nama yang muncul.'+(okUrl()?' <button type="button" class="btn sm" id="rhLoad">Muat ulang</button>':'');hint.style.color=''}
     else if(okUrl()){hint.innerHTML='Daftar siswa belum ada di perangkat ini, nama tidak bisa dikoreksi otomatis. <button type="button" class="btn sm" id="rhLoad">Muat Daftar Siswa</button>';hint.style.color='var(--warn)'}
     else{hint.innerHTML='Daftar siswa belum ada di perangkat ini. Atur Google Sheets di Pengaturan Lanjutan (tab 1) lalu muat daftar siswa, atau gunakan <b>Pulihkan dari File</b> dengan cadangan dari perangkat lain.';hint.style.color='var(--warn)'}
   }
@@ -2757,13 +2806,14 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
   });
   status();
   setInterval(status,2500);
+  /* kembali online: muat daftar siswa bila masih kosong */
+  window.addEventListener('online',function(){try{if(okUrl()&&!getRoster().length&&typeof J().loadRoster==='function')J().loadRoster()}catch(_){}});
 
   /* muat otomatis daftar siswa bila kosong atau sudah lama (butuh internet) */
   window.addEventListener('load',function(){
     setTimeout(function(){
       try{
-        var c=J().cfg||{},old=!(c.rosterAt)||(Date.now()-c.rosterAt>3*864e5);
-        if(okUrl()&&(!getRoster().length||old)&&typeof J().loadRoster==='function')J().loadRoster();
+        if(okUrl()&&navigator.onLine!==false&&typeof J().loadRoster==='function')J().loadRoster();
       }catch(_){}
     },1200);
   });
