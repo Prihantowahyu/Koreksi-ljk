@@ -1311,5 +1311,214 @@ show(keyCountN()>=cfg.nPG?'scan':'key');
 </script>
 <!-- ===== Akhir tombol pindai melayang ===== -->
 
+  <!-- ===== Tambahan: Pindai LJK dari PDF (tempel tepat sebelum </body>) ===== -->
+<script>
+(function(){
+  'use strict';
+  // isEvalSupported:false di bawah wajib dipertahankan demi keamanan versi pdf.js ini
+  var BASE='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  var gal=document.getElementById('fGal'), dz=document.getElementById('dropzone');
+  if(!gal||!dz)return;
+  gal.accept='image/*,application/pdf,.pdf';
+  var label=document.querySelector('label[for="fGal"]');
+  if(label)label.textContent='🖼️ Pilih Foto / PDF';
+
+  var $=function(id){return document.getElementById(id)};
+  var isPdf=function(f){return f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')};
+  var sibuk=false, libPromise=null;
+
+  function say(t){
+    var e=$('toast');e.textContent=t;e.hidden=false;
+    clearTimeout(say.t);say.t=setTimeout(function(){e.hidden=true},6000);
+  }
+  function loadLib(){
+    if(window.pdfjsLib)return Promise.resolve();
+    if(!libPromise)libPromise=new Promise(function(res,rej){
+      var s=document.createElement('script');
+      s.src=BASE+'pdf.min.js';
+      s.onload=res;
+      s.onerror=function(){libPromise=null;s.remove();rej(new Error('Modul PDF gagal dimuat. Periksa internet.'))};
+      document.head.appendChild(s);
+    });
+    return libPromise;
+  }
+  function progress(text,pct){
+    $('busy').hidden=false;$('busyTxt').textContent=text;$('progFill').style.width=pct+'%';
+  }
+  async function pdfToImages(file){
+    await loadLib();
+    pdfjsLib.GlobalWorkerOptions.workerSrc=BASE+'pdf.worker.min.js';
+    var task=pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false});
+    var out=[];
+    try{
+      var pdf=await task.promise;
+      var nama=file.name.replace(/\.pdf$/i,'');
+      for(var n=1;n<=pdf.numPages;n++){
+        progress('Membuka '+file.name+': halaman '+n+' dari '+pdf.numPages+'…',Math.round(n/pdf.numPages*100));
+        var page=await pdf.getPage(n);
+        var v=page.getViewport({scale:1});
+        var view=page.getViewport({scale:2000/Math.max(v.width,v.height)});
+        var cv=document.createElement('canvas');
+        cv.width=Math.round(view.width);cv.height=Math.round(view.height);
+        await page.render({canvasContext:cv.getContext('2d'),viewport:view}).promise;
+        var blob=await new Promise(function(r){cv.toBlob(r,'image/jpeg',0.92)});
+        cv.width=cv.height=0;page.cleanup();
+        if(!blob)throw new Error('Halaman '+n+' gagal diubah menjadi gambar.');
+        out.push(new File([blob],nama+' - hal '+n+'.jpg',{type:'image/jpeg'}));
+      }
+    }finally{task.destroy()}
+    return out;
+  }
+  async function proses(files){
+    if(sibuk)return say('Masih membuka PDF, tunggu sebentar.');
+    sibuk=true;
+    var tab=document.querySelector('.tab[data-view="scan"]');if(tab)tab.click();
+    var images=[], gagal=[];
+    for(var i=0;i<files.length;i++){
+      var f=files[i];
+      if(!isPdf(f)){images.push(f);continue}
+      try{progress('Membuka '+f.name+'…',0);images=images.concat(await pdfToImages(f))}
+      catch(e){
+        gagal.push(f.name+': '+(e.name==='PasswordException'?'PDF dikunci kata sandi.':e.message));
+      }
+    }
+    $('busy').hidden=true;sibuk=false;
+    if(images.length){
+      // serahkan gambar ke proses pindai yang sudah ada
+      var dt=new DataTransfer();
+      images.forEach(function(f){dt.items.add(f)});
+      gal.files=dt.files;
+      gal.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    if(gagal.length)say(gagal.join(' | '));
+  }
+
+  // Tangkap PDF lebih dulu; foto biasa tetap lewat jalur lama
+  document.addEventListener('change',function(e){
+    if(e.target!==gal)return;
+    var files=Array.from(gal.files);
+    if(!files.some(isPdf))return;
+    e.stopPropagation();gal.value='';proses(files);
+  },true);
+  document.addEventListener('drop',function(e){
+    if(!dz.contains(e.target)||!e.dataTransfer)return;
+    var files=Array.from(e.dataTransfer.files);
+    if(!files.some(isPdf))return;
+    e.preventDefault();e.stopPropagation();dz.classList.remove('drag');proses(files);
+  },true);
+})();
+</script>
+<!-- ===== Akhir tambahan PDF ===== -->
+
+  <!-- ===== Tambahan: Kamera berbingkai LJK (tempel tepat sebelum </body>) ===== -->
+<style>
+.kam{position:fixed;inset:0;z-index:90;background:#000;color:#fff;display:flex;flex-direction:column}
+.kam-info{padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;text-align:center;font-size:13.5px}
+.kam-area{position:relative;flex:1;min-height:0;overflow:hidden}
+.kam-area video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.kam-bingkai{position:absolute;border:1.5px dashed #fff;border-radius:4px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);pointer-events:none}
+.kam-bingkai span{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:12px;text-shadow:0 1px 3px #000}
+.kam-bar{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:12px 10px calc(14px + env(safe-area-inset-bottom,0px))}
+.kam-bar button{min-height:46px;padding:0 14px;border-radius:99px;border:1px solid #64748b;background:#1e293b;color:#fff;font:600 13.5px var(--font-display,sans-serif);cursor:pointer}
+.kam-bar .kam-jepret{background:#2563eb;border-color:#fff;min-width:130px;min-height:56px;font-size:16px}
+.kam-bar button:disabled{opacity:.5}
+</style>
+<div class="kam" id="kam" role="dialog" aria-modal="true" aria-label="Kamera LJK" hidden>
+  <div class="kam-info" id="kamInfo"></div>
+  <div class="kam-area" id="kamArea">
+    <video id="kamVideo" playsinline muted autoplay></video>
+    <div class="kam-bingkai" id="kamBingkai" hidden><span>Atas lembar di sini</span></div>
+  </div>
+  <div class="kam-bar">
+    <button type="button" id="kamTutup">Tutup</button>
+    <button type="button" class="kam-jepret" id="kamJepret" disabled>📷 Jepret</button>
+    <button type="button" id="kamKertas">Kertas: A4</button>
+    <button type="button" id="kamBawaan">Kamera HP</button>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var $=function(id){return document.getElementById(id)};
+  var input=$('fCam'), kam=$('kam'), video=$('kamVideo'), box=$('kamBingkai'), area=$('kamArea');
+  if(!input||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+
+  var PETUNJUK='Paskan tepi LJK dengan garis putus. Tulisan JAWABAN di atas kotak.';
+  var KERTAS={A4:297/210,F4:330/215};
+  var jenis='A4', stream=null, bawaan=false, sesi=0, rect=null;
+
+  function tata(){
+    var vw=video.videoWidth, vh=video.videoHeight;
+    if(kam.hidden||!vw)return;
+    var cw=area.clientWidth, ch=area.clientHeight;
+    var s=Math.min(cw/vw,ch/vh), dw=vw*s, dh=vh*s;
+    var w=Math.min(dw*.92,dh*.92/KERTAS[jenis]), h=w*KERTAS[jenis];
+    rect={x:(cw-w)/2,y:(ch-h)/2,w:w,h:h,s:s,ox:(cw-dw)/2,oy:(ch-dh)/2};
+    box.style.left=rect.x+'px';box.style.top=rect.y+'px';
+    box.style.width=w+'px';box.style.height=h+'px';
+    box.hidden=false;$('kamJepret').disabled=false;
+  }
+  function matikan(){
+    if(stream)stream.getTracks().forEach(function(t){t.stop()});
+    stream=null;video.srcObject=null;rect=null;
+    box.hidden=true;$('kamJepret').disabled=true;
+  }
+  function tutup(){sesi++;matikan();kam.hidden=true}
+  async function buka(){
+    if(!kam.hidden)return;
+    var ini=++sesi;
+    kam.hidden=false;$('kamInfo').textContent='Membuka kamera…';
+    try{
+      var s=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+        facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1920}}});
+      if(ini!==sesi){s.getTracks().forEach(function(t){t.stop()});return}
+      stream=s;video.srcObject=s;await video.play();
+      $('kamInfo').textContent=PETUNJUK;tata();
+    }catch(e){
+      if(ini===sesi)$('kamInfo').textContent='Kamera tidak bisa dibuka. Izinkan akses kamera, atau tekan "Kamera HP".';
+    }
+  }
+  function jepret(){
+    if(!rect)return;
+    var vw=video.videoWidth, vh=video.videoHeight;
+    var m=rect.w*.04; // sisakan sedikit tepi di luar bingkai
+    var x=Math.max(0,(rect.x-m-rect.ox)/rect.s), y=Math.max(0,(rect.y-m-rect.oy)/rect.s);
+    var w=Math.min(vw-x,(rect.w+2*m)/rect.s), h=Math.min(vh-y,(rect.h+2*m)/rect.s);
+    var cv=document.createElement('canvas');cv.width=Math.round(w);cv.height=Math.round(h);
+    cv.getContext('2d').drawImage(video,x,y,w,h,0,0,cv.width,cv.height);
+    $('kamJepret').disabled=true;
+    var ini=sesi;
+    cv.toBlob(function(blob){
+      if(ini!==sesi)return;
+      if(!blob){$('kamInfo').textContent='Foto gagal. Coba jepret lagi.';$('kamJepret').disabled=false;return}
+      var dt=new DataTransfer();
+      dt.items.add(new File([blob],'kamera-'+Date.now()+'.jpg',{type:'image/jpeg'}));
+      tutup();
+      var tab=document.querySelector('.tab[data-view="scan"]');if(tab)tab.click();
+      input.files=dt.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    },'image/jpeg',.92);
+  }
+
+  // Ganti pembukaan kamera bawaan (tombol "Foto LJK" dan tombol melayang)
+  document.addEventListener('click',function(e){
+    if(e.target!==input)return;
+    if(bawaan){bawaan=false;return}
+    e.preventDefault();buka();
+  },true);
+  $('kamTutup').addEventListener('click',tutup);
+  $('kamJepret').addEventListener('click',jepret);
+  $('kamKertas').addEventListener('click',function(){
+    jenis=jenis==='A4'?'F4':'A4';this.textContent='Kertas: '+jenis;tata();
+  });
+  $('kamBawaan').addEventListener('click',function(){tutup();bawaan=true;input.click()});
+  video.addEventListener('resize',tata);
+  window.addEventListener('resize',tata);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!kam.hidden)tutup()});
+  document.addEventListener('visibilitychange',function(){if(document.hidden&&!kam.hidden)tutup()});
+})();
+</script>
+<!-- ===== Akhir tambahan kamera ===== -->
+  
 </body>
 </html>
