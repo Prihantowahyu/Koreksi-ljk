@@ -2311,12 +2311,11 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
     [0,40,120,250].forEach(function(ms){setTimeout(function(){
       if(pending===t&&document.activeElement===t)try{t.select()}catch(_){}},ms)});
   });
-  ['mouseup','touchend','pointerup'].forEach(function(ev){
-    document.addEventListener(ev,function(e){
-      if(pending&&e.target===pending){if(e.cancelable)e.preventDefault();
-        try{pending.select()}catch(_){}}
-    },true);
-  });
+  /* hanya mouse (laptop) yang perlu dicegah; sentuhan di HP dibiarkan agar menu saran nama tetap bisa terbuka */
+  document.addEventListener('mouseup',function(e){
+    if(pending&&e.target===pending){if(e.cancelable)e.preventDefault();
+      try{pending.select()}catch(_){}}
+  },true);
 
   /* ---------- 2. Keyboard visual (hanya di HP) ---------- */
   var mq=window.matchMedia('(hover:none) and (pointer:coarse)');
@@ -2430,5 +2429,74 @@ body.vkb-on .toast{bottom:calc(var(--vkbh,260px) + 12px)}
 </script>
 <!-- ===== Akhir tambahan ===== -->
 
+
+<!-- ===== Tambahan: saran nama dari daftar siswa (khusus HP) ===== -->
+<style>
+.vsug{position:fixed;z-index:70;background:var(--surface);border:1.5px solid var(--accent);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.22);max-height:224px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.vsug[hidden]{display:none!important}
+.vsug button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--fg);font:600 14.5px var(--font-body);text-align:left;cursor:pointer}
+.vsug button:last-child{border-bottom:0}
+.vsug button:active{background:var(--accent-soft)}
+.vsug small{color:var(--muted);font:500 12px var(--font-mono);white-space:nowrap}
+</style>
+<div class="vsug" id="vsug" hidden role="listbox" aria-label="Saran nama siswa"></div>
+<script>
+(function(){
+  var mq=window.matchMedia('(hover:none) and (pointer:coarse)');
+  var box=document.getElementById('vsug'),cur=null;
+  var SEL='#mNama,#rName';
+  function norm(x){return String(x||'').toLowerCase().replace(/\s+/g,' ').trim()}
+  function list(el){
+    if(typeof roster==='undefined'||!roster||!roster.length)return[];
+    var v=el.value,whole=el.selectionStart===0&&el.selectionEnd===v.length&&v.length>0;
+    var q=whole?'':norm(v),toks=q?q.split(' '):[];
+    var out=roster.filter(function(x){var n=norm(x.nama);return toks.every(function(t){return n.indexOf(t)>=0})});
+    if(q)out.sort(function(a,b){return(norm(a.nama).indexOf(q)===0?0:1)-(norm(b.nama).indexOf(q)===0?0:1)});
+    return out.slice(0,60);
+  }
+  function place(el){
+    var r=el.getBoundingClientRect(),vv=window.visualViewport,vh=vv?vv.height:innerHeight,off=vv?vv.offsetTop:0;
+    var below=vh-(r.bottom-off)-8,above=r.top-off-8,h=Math.min(224,box.scrollHeight);
+    box.style.left=Math.max(8,r.left)+'px';box.style.width=Math.min(r.width,innerWidth-16)+'px';
+    if(below>=Math.min(h,140)||below>=above){box.style.top=(r.bottom+4)+'px';box.style.bottom='auto';box.style.maxHeight=Math.max(88,Math.min(224,below))+'px'}
+    else{box.style.top='auto';box.style.bottom=(innerHeight-r.top+4)+'px';box.style.maxHeight=Math.max(88,Math.min(224,above))+'px'}
+  }
+  function render(el){
+    if(!mq.matches)return;
+    var items=list(el);
+    if(!items.length){hide();return}
+    cur=el;
+    box.innerHTML=items.map(function(x,i){return'<button type="button" role="option" data-i="'+i+'"><span>'+String(x.nama).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})+'</span>'+(x.kelas?'<small>'+String(x.kelas).replace(/[&<>"]/g,'')+'</small>':'')+'</button>'}).join('');
+    box._items=items;box.hidden=false;place(el);
+  }
+  function hide(){box.hidden=true;cur=null}
+  function pick(i){
+    var el=cur,x=box._items&&box._items[i];if(!el||!x)return;
+    el.value=x.nama;
+    el.dispatchEvent(new Event('input',{bubbles:true}));
+    el.dispatchEvent(new Event('change',{bubbles:true}));
+    hide();
+    var nx=el.id==='mNama'?document.getElementById('mNo'):null;if(nx)nx.focus();else el.blur();
+  }
+  document.addEventListener('focusin',function(e){
+    var t=e.target;if(!t.matches||!t.matches(SEL)){if(!box.contains(t))hide();return}
+    if(mq.matches)t.removeAttribute('list');           /* pakai daftar saran sendiri, bukan bawaan browser */
+    setTimeout(function(){if(document.activeElement===t)render(t)},80);
+  });
+  document.addEventListener('input',function(e){var t=e.target;if(t.matches&&t.matches(SEL))render(t)});
+  document.addEventListener('focusout',function(e){
+    var t=e.target;if(!t.matches||!t.matches(SEL))return;
+    setTimeout(function(){if(!cur||document.activeElement!==cur)hide()},150);
+  });
+  box.addEventListener('pointerdown',function(e){e.preventDefault()});
+  box.addEventListener('mousedown',function(e){e.preventDefault()});
+  box.addEventListener('click',function(e){var b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
+  var rf=function(){if(cur&&!box.hidden)place(cur)};
+  window.addEventListener('scroll',rf,true);window.addEventListener('resize',rf);
+  if(window.visualViewport){visualViewport.addEventListener('resize',rf);visualViewport.addEventListener('scroll',rf)}
+  document.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key==='Escape')hide()},true);
+})();
+</script>
+<!-- ===== Akhir saran nama ===== -->
 </body>
 </html>
