@@ -1056,13 +1056,161 @@ async function processFile(file){
   const ee=errs[0]||errs[90]||errs[270]||errs[180];if(qw&&ee&&ee.message)ee.message+=' '+qw;throw ee}
 
 /* ---------- nilai ---------- */
-function scoreOf(r){
+function scoreRaw(r){
   const n=cfg.nPG;let ok=0,blank=0,bad=0;
   for(let q=0;q<n;q++){const a=r.answers[q];if(!a)blank++;else if(cfg.key[q]&&a===cfg.key[q])ok++;else bad++}
   const pg=n?ok/n*100:0,E=cfg.nEssay,wP=n===0?0:(E>0?cfg.wPG:100);
   let sum=0,scored=0;for(let i=0;i<E;i++){if(r.essay[i]!=null){sum+=Number(r.essay[i]);scored++}}
   const essPct=E>0?sum/(E*cfg.maxEssay)*100:0,complete=E===0||scored===E;
   return{ok,bad,blank,n,pg,sum,essPct,E,scored,complete,nilai:pg*wP/100+essPct*(100-wP)/100,pgPart:pg*wP/100}}
+/* ---------- pengatrol nilai ---------- */
+const KAT_DEF={on:false,mode:'poin',poin:5,min:60,gap:5,dasar:50,max:100,hanyaBawah:false,bulat:'0'};
+const katCfg=()=>Object.assign({},KAT_DEF,cfg.katrol||{});
+const katNum=(a,d)=>{const n=Number(a);return Number.isFinite(n)?n:d};
+function katrolNilai(v,k){
+  k=k||katCfg();if(!k.on)return v;
+  const kkm=katNum(cfg.kkm,75);
+  if(k.hanyaBawah&&v>=kkm)return v;
+  let x=v;
+  if(k.mode==='poin')x=v+katNum(k.poin,0);
+  else if(k.mode==='min')x=Math.max(v,katNum(k.min,0));
+  else if(k.mode==='kkm'){const g=kkm-v;x=(g>0&&g<=katNum(k.gap,0))?kkm:v}
+  else if(k.mode==='akar')x=Math.sqrt(Math.max(v,0))*10;
+  else if(k.mode==='skala'){const d=katNum(k.dasar,0);x=d+v*(100-d)/100}
+  x=Math.max(v,x);
+  x=Math.min(x,Math.max(katNum(k.max,100),v));
+  if(x<=v)return v;
+  if(k.bulat==='0')x=Math.round(x);else if(k.bulat==='1')x=Math.round(x*10)/10;
+  return Math.max(v,x)}
+function scoreOf(r){const s=scoreRaw(r);s.asli=s.nilai;s.nilai=katrolNilai(s.asli);s.plus=s.nilai-s.asli;return s}
+function katDesc(){const k=katCfg();
+  const m={poin:'tambah '+fmt(k.poin)+' poin',min:'nilai minimum '+fmt(k.min),kkm:'naik ke KKM bila selisih ≤ '+fmt(k.gap)+' poin',akar:'rumus akar √nilai×10',skala:'skala dengan nilai dasar '+fmt(k.dasar)}[k.mode]||'';
+  return m+(k.hanyaBawah?', hanya di bawah KKM':'')+', maks. '+fmt(k.max)}
+const KAT_PK={poin:'poin',skala:'dasar',min:'min',kkm:'gap'};
+function katSolveArr(raw,tg,md,base){
+  const pk=KAT_PK[md];if(!pk||!raw.length)return null;
+  const b0=Object.assign({},base,{on:true,mode:md,bulat:'none'});
+  for(let p=0;p<=100;p=Math.round((p+0.1)*10)/10){
+    const k=Object.assign({},b0,{[pk]:p});
+    if(raw.reduce((a,v)=>a+katrolNilai(v,k),0)/raw.length>=tg-1e-9)return p}
+  return null}
+function katSolve(tg,md){const m=md||(katCfg().mode==='skala'?'skala':'poin');return katSolveArr(records.map(r=>scoreRaw(r).nilai),tg,m,katCfg())}
+function katSimulasi(raw,k){
+  const n=raw.length,kkm=katNum(cfg.kkm,75),cap=katNum(k.max,100);
+  const nw=raw.map(v=>katrolNilai(v,k)),unc=raw.map(v=>katrolNilai(v,Object.assign({},k,{max:1e9,bulat:'none'})));
+  let maxUp=0,mentok=0;
+  raw.forEach((v,i)=>{maxUp=Math.max(maxUp,nw[i]-v);if(v<cap&&unc[i]>cap+0.5)mentok++});
+  const uq=[...new Set(raw)].sort((a,b)=>a-b);let komp=0,inv=0;
+  for(let i=0;i+1<uq.length;i++){const x=katrolNilai(uq[i],k),y=katrolNilai(uq[i+1],k);if(y===x)komp++;else if(y<x)inv++}
+  const idx=raw.map((_,i)=>i).sort((a,b)=>raw[a]-raw[b]),q=Math.max(1,Math.floor(n/4));
+  const upAvg=ids=>ids.reduce((a,i)=>a+(nw[i]-raw[i]),0)/ids.length;
+  return{mean:nw.reduce((a,b)=>a+b,0)/n,tuntas:nw.filter(v=>v>=kkm).length,maxUp,mentok,komp,inv,uniq:uq.length,upLow:upAvg(idx.slice(0,q)),upHigh:upAvg(idx.slice(n-q))}}
+const KAT_CAND=[['poin','Tambah poin tetap'],['skala','Skala dengan nilai dasar'],['min','Nilai minimum'],['kkm','Naikkan ke KKM'],['akar','Rumus akar']];
+const katParamTxt=(md,p)=>md==='poin'?'+'+fmt(p)+' poin':md==='skala'?'nilai dasar '+fmt(p):md==='min'?'minimum '+fmt(p):md==='kkm'?'selisih ≤ '+fmt(p):'√nilai × 10';
+function katAnalisis(){
+  const all=records.map(scoreRaw),kkm=katNum(cfg.kkm,75);
+  const zero=all.filter(s=>s.nilai<=0).length,prov=all.filter(s=>!s.complete).length;
+  const raw=all.map(s=>s.nilai).filter(v=>v>0),n=raw.length;
+  if(n<2)return{ok:false,msg:'Analisis butuh minimal 2 LJK yang bernilai di atas 0. Tambahkan LJK dulu.'};
+  const mean=raw.reduce((a,b)=>a+b,0)/n,srt=raw.slice().sort((a,b)=>a-b),med=n%2?srt[(n-1)/2]:(srt[n/2-1]+srt[n/2])/2;
+  const sd=Math.sqrt(raw.reduce((a,b)=>a+(b-mean)**2,0)/n);
+  const tuntas=raw.filter(v=>v>=kkm).length,tuntasPct=tuntas/n*100;
+  const near=raw.filter(v=>v<kkm&&v>=kkm-5).length,top95=raw.filter(v=>v>=95).length;
+  const ut=Number(katTgt),userTg=katTgt!==''&&Number.isFinite(ut)&&ut>0&&ut<=100,tg=userTg?ut:Math.min(85,kkm+3);
+  const hints=[];
+  if(n<10)hints.push({t:'info',s:'Baru '+n+' LJK, jadi rekomendasi ini bersifat indikatif. Hasil lebih stabil dengan 30 LJK atau lebih.'});
+  if(zero>0)hints.push({t:'warn',s:zero+' LJK bernilai 0 tidak ikut dianalisis. Kalau siswanya tidak mengerjakan atau tidak hadir, hapus dari rekap agar tidak ikut terangkat oleh katrol.'});
+  if(prov>0)hints.push({t:'warn',s:prov+' LJK masih bernilai sementara (essay belum lengkap). Selesaikan koreksi essay dulu agar analisis akurat.'});
+  let ia=null;try{if(cfg.nPG>0&&records.length>=2)ia=itemAnalysis()}catch(e){ia=null}
+  if(ia&&ia.items&&ia.items.length){
+    const k=ia.items.length,sukar=ia.items.filter(i=>i.cp==='Sukar').length,sp=sukar/k*100;
+    const kc=ia.items.filter(i=>i.keyChk).length,neg=ia.items.filter(i=>i.db<-1e-9).length;
+    if(kc>0)hints.push({t:'bad',s:kc+' butir kuncinya perlu dicek (pengecoh lebih banyak dipilih siswa berkemampuan tinggi). Periksa kunci di Tab 1 lebih dulu; memperbaiki kunci yang keliru bisa menaikkan nilai tanpa katrol.'});
+    if(neg>0)hints.push({t:'warn',s:neg+' butir berdaya beda negatif (siswa lemah justru lebih banyak benar). Butir seperti ini bermasalah dan bisa jadi alasan untuk katrol atau penganuliran.'});
+    if(sp>=30)hints.push({t:'ok',s:fmt(sp)+'% soal PG berkategori sukar ('+sukar+' dari '+k+'). Ada dasar yang kuat untuk katrol.'});
+    else if(sp<10&&mean<tg-0.5)hints.push({t:'warn',s:'Hanya '+fmt(sp)+'% soal PG yang sukar, jadi nilai rendah lebih mungkin karena penguasaan materi. Utamakan remedial; katrol sebaiknya ringan saja.'});
+    else hints.push({t:'info',s:fmt(sp)+'% soal PG berkategori sukar ('+sukar+' dari '+k+').'})}
+  else if(cfg.nPG>0)hints.push({t:'info',s:'Analisis butir soal belum tersedia (butuh kunci jawaban dan minimal 2 LJK), jadi rekomendasi hanya memakai sebaran nilai.'});
+  if(mean<kkm-15)hints.push({t:'bad',s:'Rata-rata kelas ('+fmt(mean)+') sangat jauh di bawah KKM. Katrol besar kurang adil dan hanya menutupi masalah; tinjau soal dan jadwalkan remedial.'});
+  const perlu=mean<tg-0.5&&tuntasPct<85;
+  if(perlu&&near>0)hints.push({t:'info',s:near+' siswa hanya kurang 5 poin atau lebih sedikit dari KKM. Kelompok ini cukup diselesaikan lewat remedial singkat.'});
+  if(top95>0)hints.push({t:'info',s:top95+' siswa sudah bernilai 95 ke atas, jadi hindari tambah poin tetap karena mereka mentok di 100.'});
+  const base={max:100,hanyaBawah:false,bulat:'0'};let cands=[];
+  if(perlu){
+    KAT_CAND.forEach(([md,nama])=>{
+      const pk=KAT_PK[md],pv=pk?katSolveArr(raw,tg,md,base):null;
+      if(pk&&pv==null){cands.push({md,nama,ok:false,note:'Target tidak tercapai dengan batas maksimum 100.'});return}
+      const k=Object.assign({},base,{on:true,mode:md},pk?{[pk]:pv}:{}),sim=katSimulasi(raw,k);
+      const reached=sim.mean>=tg-0.5;
+      let pen=(reached?0:200)+40*sim.mentok/n+30*sim.komp/Math.max(1,sim.uniq)+200*sim.inv/n+Math.max(0,sim.maxUp-15)*1.5;
+      if(md==='akar')pen+=8;if(md==='kkm')pen+=10;if(sim.upHigh>sim.upLow+0.5)pen+=10;
+      const note=[];
+      if(!reached)note.push('hasilnya tidak mencapai target');
+      if(sim.mentok>0)note.push(sim.mentok+' siswa mentok di 100');
+      if(sim.komp>0)note.push(sim.komp+' selisih nilai hilang (jadi sama)');
+      if(sim.inv>0)note.push('urutan peringkat berubah');
+      if(sim.maxUp>15)note.push('tambahan maks. '+fmt(sim.maxUp)+' poin');
+      if(md==='akar')note.push('tidak bisa diatur ke target');
+      if(md==='kkm')note.push('ada lompatan di batas selisih');
+      if(!note.length)note.push('urutan terjaga, tanpa mentok');
+      cands.push({md,nama,ok:true,p:pv,sim,reached,pen,param:katParamTxt(md,pv),note:note.join('; ')})});
+    const okc=cands.filter(c=>c.ok&&c.reached).sort((a,b)=>a.pen-b.pen),best=okc[0];
+    cands.forEach(c=>{c.label=!c.ok||!c.reached?'bad':(c===best?'rek':(c.pen<=best.pen+12&&c.sim.inv===0?'alt':'kurang'))});
+    cands.sort((a,b)=>(a.label==='rek'?-1:b.label==='rek'?1:0)||(b.ok-a.ok)||((a.pen||0)-(b.pen||0)));
+    if(best){
+      if(best.md==='poin'&&best.p>15)hints.push({t:'warn',s:'Tambahan '+fmt(best.p)+' poin tergolong besar. Pertimbangkan menurunkan target rata-rata.'});
+      if(best.md==='skala'&&best.p>30)hints.push({t:'warn',s:'Nilai dasar '+fmt(best.p)+' tergolong besar. Pertimbangkan menurunkan target rata-rata.'})}
+  }
+  const best=cands.find(c=>c.label==='rek');
+  let level,judul;
+  if(!perlu){level='ok';judul='Katrol tidak diperlukan'}
+  else if(mean<kkm-15||hints.some(h=>h.t==='bad')){level='bad';judul='Tinjau soal dan kunci dulu sebelum katrol'}
+  else{level='warn';judul='Katrol dapat dipertimbangkan'}
+  const mk=best?best.sim.mentok:0,why={poin:mk?'Urutan peringkat terjaga dan paling mudah dijelaskan, tetapi '+mk+' siswa mentok di 100.':'Tidak ada siswa yang mentok di batas atas, urutan peringkat terjaga, dan paling mudah dijelaskan.',skala:mk?'Tambahan mengecil untuk nilai tinggi dan urutan peringkat terjaga, tetapi '+mk+' siswa mentok di 100.':'Tambahan mengecil untuk nilai tinggi sehingga tidak ada yang mentok dan urutan peringkat terjaga, sedangkan siswa bernilai rendah dibantu paling banyak.',min:'Hasilnya paling sesuai target, tetapi nilai rendah disamakan.',kkm:'Hasilnya paling sesuai target, tetapi ada lompatan di batas selisih.',akar:'Hasilnya paling sesuai target, tetapi tidak bisa diatur.'};
+  let rek;
+  if(!perlu)rek='Rata-rata '+fmt(mean)+' sudah mencapai target '+fmt(tg)+' atau ketuntasan '+fmt(tuntasPct)+'% sudah baik. Sebaiknya nilai asli dipakai apa adanya, dan siswa di bawah KKM ditangani lewat remedial.';
+  else if(best){const hb=hints.some(h=>h.t==='bad');
+    rek=(hb?(mean<kkm-15?'Katrol sebesar ini tidak disarankan; tinjau soal dan kunci lalu jadwalkan remedial. ':'Pastikan kunci jawaban sudah benar dulu. ')+'Kalau tetap perlu: ':'')+best.nama+' ('+best.param+') → rata-rata '+fmt(best.sim.mean)+', tuntas '+best.sim.tuntas+'/'+n+'. '+why[best.md]}
+  else rek='Tidak ada metode yang mencapai target '+fmt(tg)+' pada batas maksimum 100. Turunkan target rata-rata kelas.';
+  return{ok:true,n,mean,med,sd,tuntas,tuntasPct,tg,userTg,perlu,level,judul,hints,cands,best,rek}}
+function katAnalHTML(){
+  const A=katAnalisis();
+  if(!A.ok)return`<div class="note info"><b>Analisis otomatis</b><br>${esc(A.msg)}</div>`;
+  const cls={bad:'err',warn:'',ok:'good',info:'info'}[A.level]||'',ic={bad:'⛔',warn:'⚠️',ok:'✅',info:'ℹ️'};
+  const lb={rek:'<span class="pill ok">Direkomendasikan</span>',alt:'<span class="pill warn">Alternatif</span>',kurang:'<span class="pill bad">Kurang cocok</span>',bad:'<span class="pill bad">Tidak tercapai</span>'};
+  const rows=A.cands.map(c=>`<tr><td><b>${esc(c.nama)}</b><br>${lb[c.label]||''}</td><td>${c.ok?esc(c.param):'–'}</td><td class="num">${c.ok?fmt(c.sim.mean):'–'}</td><td class="num">${c.ok?c.sim.tuntas+'/'+A.n:'–'}</td><td>${esc(c.note)}</td><td>${c.ok&&c.reached?`<button class="btn ghost sm" type="button" data-kat-pakai="${c.md}" data-p="${c.p==null?'':c.p}">Pakai</button>`:''}</td></tr>`).join('');
+  const tbl=A.cands.length?`<div class="tw"><table><thead><tr><th>Metode</th><th>Pengaturan</th><th class="num">Rata-rata</th><th class="num">Tuntas</th><th>Catatan</th><th><span class="vh">Pakai</span></th></tr></thead><tbody>${rows}</tbody></table></div>`:'';
+  const btn=A.best?`<button class="btn sm" type="button" data-kat-pakai="${A.best.md}" data-p="${A.best.p==null?'':A.best.p}">Terapkan rekomendasi</button>`:(katCfg().on&&!A.perlu?`<button class="btn ghost sm" type="button" id="katMatikan">Matikan katrol</button>`:'');
+  return`<div class="note ${cls}" style="display:grid;gap:8px"><b>Analisis otomatis: ${esc(A.judul)}</b>
+    <span class="hint">${A.n} siswa · rata-rata ${fmt(A.mean)} · median ${fmt(A.med)} · SD ${fmt(A.sd)} · tuntas ${A.tuntas}/${A.n} (${fmt(A.tuntasPct)}%) · target rata-rata ${fmt(A.tg)} ${A.userTg?'(dari Anda)':'(otomatis: KKM + 3)'}</span>
+    <div><b>Rekomendasi:</b> ${esc(A.rek)}</div>
+    ${A.hints.length?`<ul style="margin:0;padding-left:18px;display:grid;gap:4px">${A.hints.map(h=>`<li>${ic[h.t]||'•'} ${esc(h.s)}</li>`).join('')}</ul>`:''}
+    ${tbl}${btn?`<div class="row">${btn}</div>`:''}
+    <span class="hint">Perbandingan memakai batas maksimum 100, pembulatan bulat, dan semua siswa ikut. Ubah target lewat kolom di bawah.</span></div>`}
+let katOpen=false,katTgt='';
+function katDirty(){if(cfg.sheetUrl){records.forEach(r=>{r.sent=0;r.sentDone=false});saveRecs()}}
+function katrolHTML(sc){
+  const k=katCfg(),kkm=katNum(cfg.kkm,75),n=sc.length;
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+  const mA=avg(sc.map(s=>s.asli)),mB=avg(sc.map(s=>s.nilai));
+  const tA=sc.filter(s=>s.asli>=kkm).length,tB=sc.filter(s=>s.nilai>=kkm).length,up=sc.filter(s=>s.plus>0).length;
+  const par={poin:['Tambah (poin)','poin'],min:['Nilai minimum','min'],kkm:['Selisih maks. dari KKM (poin)','gap'],skala:['Nilai dasar','dasar']}[k.mode];
+  const opt=(v,t)=>`<option value="${v}" ${k.mode===v?'selected':''}>${t}</option>`;
+  return`<details class="note" id="katPanel" ${katOpen?'open':''}><summary id="katSum"><b>Pengatrol Nilai</b> ${k.on?'· <span class="tag ok">AKTIF</span> '+esc(katDesc()):'· nonaktif'}</summary>
+    <div style="display:grid;gap:10px;margin-top:10px">
+      ${katOpen?katAnalHTML():''}
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kat="on" ${k.on?'checked':''} style="width:20px;height:20px"> <b>Aktifkan pengatrol nilai</b></label>
+      <div><label class="lbl" for="katMode">Metode</label><select id="katMode" data-kat="mode">${opt('poin','Tambah poin tetap')}${opt('min','Nilai minimum (yang di bawahnya dinaikkan)')}${opt('kkm','Naikkan yang nyaris tuntas ke KKM')}${opt('skala','Skala dengan nilai dasar (100 tetap 100)')}${opt('akar','Rumus akar (√nilai × 10)')}</select></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+        ${par?`<div><label class="lbl" for="katPar">${par[0]}</label><input id="katPar" type="number" inputmode="decimal" step="any" min="0" max="100" data-kat="${par[1]}" value="${esc(String(k[par[1]]))}"></div>`:''}
+        <div><label class="lbl" for="katMax">Batas maksimum</label><input id="katMax" type="number" inputmode="decimal" step="any" min="0" max="100" data-kat="max" value="${esc(String(k.max))}"></div>
+        <div><label class="lbl" for="katBulat">Pembulatan</label><select id="katBulat" data-kat="bulat"><option value="0" ${k.bulat==='0'?'selected':''}>Bilangan bulat</option><option value="1" ${k.bulat==='1'?'selected':''}>1 desimal</option><option value="none" ${k.bulat==='none'?'selected':''}>Tanpa pembulatan</option></select></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-kat="hanyaBawah" ${k.hanyaBawah?'checked':''} style="width:20px;height:20px"> Hanya siswa di bawah KKM (${kkm})</label>
+      <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><div style="flex:1 1 150px"><label class="lbl" for="katTarget">Atau tentukan target rata-rata kelas</label><input id="katTarget" type="number" inputmode="decimal" step="any" min="1" max="100" placeholder="mis. 80" value="${esc(katTgt)}"></div><button class="btn ghost sm" type="button" id="katCalc">Hitung poin otomatis</button></div>
+      ${n?`<p class="hint" style="margin:0">Tanpa katrol: rata-rata <b>${fmt(mA)}</b>, tuntas ${tA}/${n}. ${k.on?`Setelah katrol: rata-rata <b>${fmt(mB)}</b>, tuntas <b>${tB}/${n}</b>, ${up} siswa naik.`:'Aktifkan untuk melihat dampaknya.'}</p>`:''}
+      <p class="hint" style="margin:0">Nilai tidak pernah turun. Nilai asli tetap tersimpan; di Google Sheets kolom <i>Nilai Akhir</i> memakai nilai setelah katrol dan kolom <i>Nilai Asli</i> ada di paling kanan. Mengubah pengaturan akan menandai LJK perlu dikirim ulang.</p>
+    </div></details>`}
 const doubtCount=r=>r.mem?r.mem.flags.slice(0,cfg.nPG).filter(Boolean).length:0;
 
 /* ---------- tampilan: tab ---------- */
@@ -1342,11 +1490,11 @@ function renderReview(){
   </div>`:''}
   ${es}
   <div class="strip">Nilai Akhir</div>
-  <div class="panel"><div class="sum"><span class="big-n" id="nilai">${fmt(sc.nilai)}</span><span class="tag ${sc.complete?'ok':''}" id="nilaiTag">${sc.complete?'nilai akhir':'sementara, essay belum lengkap'}</span></div>
+  <div class="panel"><div class="sum"><span class="big-n" id="nilai">${fmt(sc.nilai)}</span><span class="tag ${sc.complete?'ok':''}" id="nilaiTag">${sc.complete?('nilai akhir'+(sc.plus>0?' (katrol dari '+fmt(sc.asli)+')':'')):'sementara, essay belum lengkap'}</span></div>
     <div class="row"><button class="btn ok" type="button" id="doneBtn">${rec.done?'Sudah selesai ✓':'Selesai &amp; Simpan'}</button><button class="btn ghost" type="button" id="delBtn">Hapus LJK ini</button></div></div>`;
   if(m)$$('#cells canvas').forEach(cv=>paintPatch(cv,m.patches[+cv.dataset.p]));
   badge()}
-function refreshScore(){const rec=records[cur];if(!rec)return;const sc=scoreOf(rec);const n=$('#nilai');if(n){n.textContent=fmt(sc.nilai);const t=$('#nilaiTag');t.textContent=sc.complete?'nilai akhir':'sementara, essay belum lengkap';t.className='tag '+(sc.complete?'ok':'')}}
+function refreshScore(){const rec=records[cur];if(!rec)return;const sc=scoreOf(rec);const n=$('#nilai');if(n){n.textContent=fmt(sc.nilai);const t=$('#nilaiTag');t.textContent=sc.complete?('nilai akhir'+(sc.plus>0?' (katrol dari '+fmt(sc.asli)+')':'')):'sementara, essay belum lengkap';t.className='tag '+(sc.complete?'ok':'')}}
 const rev=$('#v-rev');
 rev.addEventListener('click',e=>{
   const t=e.target;
@@ -1424,8 +1572,8 @@ let recFilter='';const sel=new Set();
 function delRecs(ids){const set=new Set(ids);records=records.filter(r=>!set.has(r.id));ids.forEach(i=>sel.delete(i));
   cur=records.length?Math.min(Math.max(cur,0),records.length-1):-1;saveRecs();badge()}
 function tableData(){
-  const head=['No','Nama','Mata Pelajaran','Kelas','PG benar','Nilai PG','Nilai essay','Nilai akhir','Status'];
-  const rows=records.map((r,i)=>{const s=scoreOf(r);return[i+1,r.name,r.mapel||'',r.kelas||'',s.ok+'/'+s.n,fmt(s.pg),cfg.nEssay?fmt(s.complete?s.essPct:null):'-',fmt(s.nilai),r.done&&s.complete?'selesai':'belum']});
+  const head=['No','Nama','Mata Pelajaran','Kelas','PG benar','Nilai PG','Nilai essay','Nilai akhir',...(katCfg().on?['Nilai asli']:[]),'Status'];
+  const rows=records.map((r,i)=>{const s=scoreOf(r);return[i+1,r.name,r.mapel||'',r.kelas||'',s.ok+'/'+s.n,fmt(s.pg),cfg.nEssay?fmt(s.complete?s.essPct:null):'-',fmt(s.nilai),...(katCfg().on?[fmt(s.asli)]:[]),r.done&&s.complete?'selesai':'belum']});
   return{head,rows}}
 function hardest(){
   const out=[];for(let q=0;q<cfg.nPG;q++){const k=cfg.key[q];if(!k||records.length<1)continue;let w=0;const c={};
@@ -1476,7 +1624,7 @@ function printReport(){
   w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laporan Hasil Koreksi</title>
 <style>body{font:13px/1.45 system-ui,sans-serif;color:#111;margin:20px}h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:16px 0 6px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}td.n,th.n{text-align:right}.k{display:flex;gap:18px;flex-wrap:wrap;margin:8px 0}.k div{border:1px solid #999;padding:6px 12px;border-radius:6px}.k b{display:block;font-size:17px}.ttd{display:flex;justify-content:space-between;margin-top:36px}.ttd div{width:40%;text-align:center}.ttd p{margin-top:56px}.b{color:#b00020}@media print{button{display:none}}</style></head><body>
 <button onclick="print()">Cetak / Simpan PDF</button>
-<h1>Laporan Hasil Koreksi</h1><div>Mapel: <b>${esc(mapel)}</b> · Kelas: <b>${esc(kelas)}</b> · Tanggal: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>
+<h1>Laporan Hasil Koreksi</h1><div>Mapel: <b>${esc(mapel)}</b> · Kelas: <b>${esc(kelas)}</b> · Tanggal: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>${katCfg().on?'<div>Catatan: nilai telah dikatrol ('+esc(katDesc())+').</div>':''}
 <div class="k"><div><b>${n}</b>Peserta</div><div><b>${fmt(mean)}</b>Rata-rata</div><div><b>${fmt(Math.max(...vals))}</b>Tertinggi</div><div><b>${fmt(Math.min(...vals))}</b>Terendah</div><div><b>${tun}/${n}</b>Tuntas (KKM ${kkm}, ${fmt(tun/n*100)}%)</div></div>
 <h2>Daftar Nilai</h2><table><thead><tr><th class="n">No</th><th>Nama</th><th>Kelas</th><th class="n">PG</th><th class="n">Nilai</th><th>Status</th></tr></thead><tbody>${rows.map(({r:x,s},i)=>`<tr><td class="n">${i+1}</td><td>${esc(x.name||'')}</td><td>${esc(x.kelas||'')}</td><td class="n">${s.ok}/${s.n}</td><td class="n"><b>${fmt(s.nilai)}</b></td><td class="${s.nilai<kkm?'b':''}">${s.complete?(s.nilai>=kkm?'Tuntas':'Remedial'):'Sementara'}</td></tr>`).join('')}</tbody></table>
 ${hd.length?`<h2>Soal Tersulit (salah ≥ 25%)</h2><p>${hd.map(x=>'No. '+(x.q+1)+' ('+Math.round(x.pct)+'%'+(x.top?', banyak memilih '+x.top:'')+')').join(' · ')}</p>`:''}
@@ -1550,6 +1698,7 @@ function renderRecap(){
     </div>
     ${prov?`<p class="note">${prov} LJK masih bernilai sementara karena essay belum lengkap dinilai.</p>`:''}
     ${recapWarnHTML()}
+    ${katrolHTML(sc)}
     <div><input type="search" id="recSearch" value="${esc(recFilter)}" placeholder="Cari nama, mapel, atau kelas…" aria-label="Cari siswa"></div>
     <div class="row" style="align-items:center"><label class="hint" for="recSort">Urutkan</label><select id="recSort" aria-label="Urutkan rekap"><option value="urut" ${recSort==='urut'?'selected':''}>Urutan scan</option><option value="nama" ${recSort==='nama'?'selected':''}>Nama A–Z</option><option value="nilaiD" ${recSort==='nilaiD'?'selected':''}>Nilai tertinggi</option><option value="nilaiA" ${recSort==='nilaiA'?'selected':''}>Nilai terendah</option><option value="kelas" ${recSort==='kelas'?'selected':''}>Kelas</option></select><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="recBelow" ${recBelow?'checked':''} style="width:20px;height:20px"> Hanya belum tuntas</label></div>
     <div class="row" style="align-items:center">
@@ -1559,7 +1708,7 @@ function renderRecap(){
     </div>
     <div class="tw"><table><thead><tr><th><span class="vh">Pilih</span></th><th>No</th><th>Nama</th><th>Mapel / Kelas</th><th class="num">PG</th><th class="num">Essay</th><th class="num">Nilai</th><th><span class="vh">Hapus</span></th></tr></thead><tbody>${filtered.map(({r,i,s})=>{
       const mk=[r.mapel,r.kelas].filter(Boolean).join(' · ');
-      return`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Pilih ${esc(r.name||'Siswa')}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${nameTag(r)}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b></td><td><button type="button" class="btn ghost sm" data-del-rec="${esc(r.id)}" aria-label="Hapus ${esc(r.name||'Siswa')}">🗑</button></td></tr>`}).join('')}</tbody></table></div>
+      return`<tr><td><input type="checkbox" data-sel="${esc(r.id)}" ${sel.has(r.id)?'checked':''} aria-label="Pilih ${esc(r.name||'Siswa')}" style="width:20px;height:20px;accent-color:var(--accent)"></td><td class="num">${i+1}</td><td><button type="button" data-rec="${i}">${esc(r.name||'Siswa')}</button>${nameTag(r)}${r.done&&s.complete?'':' <span class="tag">belum</span>'}${cfg.sheetUrl&&r.done&&isUnsent(r)?' <span class="tag">belum terkirim</span>':''}</td><td>${esc(mk||'–')}</td><td class="num">${s.ok}/${s.n}</td><td class="num">${cfg.nEssay?(s.scored?fmt(s.sum):'–'):'-'}</td><td class="num"><b>${fmt(s.nilai)}</b>${s.plus>0?` <span class="hint">(asli ${fmt(s.asli)})</span>`:''}</td><td><button type="button" class="btn ghost sm" data-del-rec="${esc(r.id)}" aria-label="Hapus ${esc(r.name||'Siswa')}">🗑</button></td></tr>`}).join('')}</tbody></table></div>
     <div class="row">${cfg.sheetUrl?`<button class="btn" type="button" id="sendBtn">Kirim ke Sheet (${unsent().length} belum)</button>`:''}${cfg.sheetUrl?`<button class="btn ghost" type="button" id="resendBtn">Kirim ulang semua</button>`:''}${sheetId()?`<a class="btn ghost" href="https://docs.google.com/spreadsheets/d/${sheetId()}/edit" target="_blank" rel="noopener">↗️ Buka Spreadsheet</a>`:''}<button class="btn ${cfg.sheetUrl?'ghost':''}" type="button" id="copyBtn">Salin untuk Excel</button><button class="btn ghost" type="button" id="csvBtn">Unduh CSV</button></div>
     ${cfg.sheetUrl?`<p class="note ${lastSend&&!lastSend.ok?'err':(lastSend?'good':'info')}" id="sendMsg" role="status">${esc(lastSend?lastSend.msg:'Target: '+(sheetId()||'Sheet Skrip')+' · Tab: '+((cfg.sheetTab||'Hasil').trim()||'Hasil'))}</p>`:''}
     <textarea class="tsv" id="tsv" readonly hidden aria-label="Tabel rekap, pilih semua lalu salin"></textarea>
@@ -1629,7 +1778,7 @@ function essayAnalysis(){
   const E=cfg.nEssay,mx=Number(cfg.maxEssay)||0;if(!E||!mx)return[];
   const sc=records.map(scoreOf),out=[],pc=iaPctVal()/100;
   for(let i=0;i<E;i++){
-    const rows=[];records.forEach((r,j)=>{if(r.essay[i]!=null&&r.essay[i]!=='')rows.push({v:Number(r.essay[i]),t:sc[j].nilai})});
+    const rows=[];records.forEach((r,j)=>{if(r.essay[i]!=null&&r.essay[i]!=='')rows.push({v:Number(r.essay[i]),t:sc[j].asli})});
     const n=rows.length;if(n<2){out.push({i,n});continue}
     const m=rows.reduce((a,b)=>a+b.v,0)/n,sd=Math.sqrt(rows.reduce((a,b)=>a+(b.v-m)**2,0)/n);
     const ord=rows.slice().sort((a,b)=>b.t-a.t),g=Math.min(Math.max(1,Math.round(n*pc)),Math.floor(n/2));
@@ -1771,11 +1920,29 @@ $('#v-rec').addEventListener('click',async e=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);toast('File CSV analisis diunduh')});
 
 $('#v-rec').addEventListener('input',e=>{if(e.target.id==='recSearch'){recFilter=e.target.value;renderRecap();const inp=$('#recSearch');if(inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}});
-$('#v-rec').addEventListener('change',e=>{const c=e.target.closest('[data-sel]');if(!c)return;if(c.checked)sel.add(c.dataset.sel);else sel.delete(c.dataset.sel);renderRecap()});
+$('#v-rec').addEventListener('change',e=>{
+  const ke=e.target.closest('[data-kat]');
+  if(ke){const key=ke.dataset.kat;let v=ke.type==='checkbox'?ke.checked:ke.value;
+    if(ke.type==='number'){if(ke.value===''||!Number.isFinite(Number(ke.value)))return;v=Number(ke.value)}
+    cfg.katrol=Object.assign({},cfg.katrol||{});cfg.katrol[key]=v;saveCfg();katDirty();katOpen=true;renderRecap();return}
+  if(e.target.id==='katTarget'){katTgt=e.target.value;katOpen=true;renderRecap();return}
+  const c=e.target.closest('[data-sel]');if(!c)return;if(c.checked)sel.add(c.dataset.sel);else sel.delete(c.dataset.sel);renderRecap()});
 function armBtn(b,label){if(b.dataset.arm)return true;b.dataset.arm='1';const old=b.textContent;b.textContent=label;b.classList.add('warn');
   setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=old;if(!b.id)b.classList.remove('warn')}},3000);return false}
 $('#v-rec').addEventListener('click',async e=>{
   const t=e.target;
+  if(t.closest('#katSum')){e.preventDefault();katOpen=!katOpen;renderRecap();return}
+  const kp=t.closest('[data-kat-pakai]');
+  if(kp){const md=kp.dataset.katPakai,pv=Number(kp.dataset.p),pk=KAT_PK[md];
+    cfg.katrol=Object.assign({},cfg.katrol||{},{on:true,mode:md,max:100,bulat:'0',hanyaBawah:false},(pk&&kp.dataset.p!==''&&Number.isFinite(pv))?{[pk]:pv}:{});
+    saveCfg();katDirty();katOpen=true;renderRecap();toast('Katrol diterapkan: '+katDesc(),4000);return}
+  if(t.closest('#katMatikan')){cfg.katrol=Object.assign({},cfg.katrol||{},{on:false});saveCfg();katDirty();katOpen=true;renderRecap();toast('Katrol dimatikan');return}
+  if(t.closest('#katCalc')){const tg=Number($('#katTarget').value);katTgt=$('#katTarget').value;
+    if(!Number.isFinite(tg)||tg<=0||tg>100){toast('Isi target rata-rata antara 1 dan 100');return}
+    const pp=katSolve(tg);if(pp==null){toast('Target tidak tercapai dengan batas maksimum saat ini',4000);return}
+    const sk=katCfg().mode==='skala';
+    cfg.katrol=Object.assign({},cfg.katrol||{},sk?{on:true,mode:'skala',dasar:pp}:{on:true,mode:'poin',poin:pp});saveCfg();katDirty();katOpen=true;renderRecap();
+    toast((sk?'Nilai dasar '+fmt(pp):'Tambah '+fmt(pp)+' poin')+', rata-rata kelas sekitar '+fmt(tg),4000);return}
   const dr=t.closest('[data-del-rec]');if(dr){if(armBtn(dr,'Yakin?')){delRecs([dr.dataset.delRec]);renderRecap();toast('LJK dihapus')}return}
   if(t.closest('#selAll')){const q=recFilter.trim().toLowerCase();records.filter(r=>!q||[r.name,r.mapel,r.kelas].some(v=>(v||'').toLowerCase().includes(q))).forEach(r=>sel.add(r.id));renderRecap();return}
   if(t.closest('#selNone')){sel.clear();renderRecap();return}
@@ -1796,8 +1963,8 @@ $('#v-rec').addEventListener('click',async e=>{
 
 /* ---------- Google Sheets Fleksibel ---------- */
 const sheetCols=()=>Math.max(40,cfg.nPG);
-const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Semester','Tahun Ajaran','Jenis Penilaian','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir','KKM','Ketuntasan',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status'];
-function rowOf(r){if(r.sem==null){r.sem=cfg.semester||'';r.ta=cfg.tahun||'';r.jenis=cfg.jenis||'';r.kkmS=Number(cfg.kkm??75)}const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',r.sem,r.ta,r.jenis,s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),r.kkmS,(s.complete?(s.nilai>=r.kkmS?'Tuntas':'Belum tuntas'):'Sementara'),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft']}
+const getHead=()=>['ID','Waktu','Nama','No Peserta','Mata Pelajaran','Kelas','Semester','Tahun Ajaran','Jenis Penilaian','Benar','Salah','Kosong','Nilai PG','Nilai Essay','Nilai Akhir','KKM','Ketuntasan',...Array.from({length:10},(_,i)=>'Essay '+(i+1)),...Array.from({length:sheetCols()},(_,i)=>'J'+(i+1)),'Status','Nilai Asli'];
+function rowOf(r){if(r.sem==null){r.sem=cfg.semester||'';r.ta=cfg.tahun||'';r.jenis=cfg.jenis||'';r.kkmS=Number(cfg.kkm??75)}const s=scoreOf(r),nc=sheetCols();return[r.id,new Date(r.ts).toLocaleString('id-ID'),r.name||'',String(r.no||''),r.mapel||'',r.kelas||'',r.sem,r.ta,r.jenis,s.ok,s.bad,s.blank,+s.pg.toFixed(1),cfg.nEssay?+s.essPct.toFixed(1):'',+s.nilai.toFixed(1),r.kkmS,(s.complete?(s.nilai>=r.kkmS?'Tuntas':'Belum tuntas'):'Sementara'),...Array.from({length:10},(_,i)=>i<cfg.nEssay&&r.essay[i]!=null?Number(r.essay[i]):''),...Array.from({length:nc},(_,i)=>r.answers[i]||''),(r.done&&s.complete)?'selesai':'draft',+s.asli.toFixed(1)]}
 async function sheetPost(body){
   const res=await fetch(cfg.sheetUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pw:cfg.sheetPw||'',ss:sheetId(),tab:(cfg.sheetTab||'Hasil').trim()||'Hasil'},body))});
   let j;try{j=await res.json()}catch(e){throw new Error('Balasan dari Google tidak terbaca. Periksa alamat Web app dan pengaturan akses (Anyone).')}
@@ -1870,11 +2037,14 @@ function doPost(e) {
     }
     const tabName = (d.tab && String(d.tab).trim()) || 'Hasil';
     const sh = sheet_(ss, tabName);
-    if (sh.getLastRow() === 0 && d.head && d.head.length) {
-      sh.appendRow(d.head);
-      sh.setFrozenRows(1);
-      const noIdx = d.head.indexOf('No Peserta');
-      if (noIdx >= 0) sh.getRange(1, noIdx + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+    if (d.head && d.head.length) {
+      const cur = sh.getLastRow() === 0 ? [] : sh.getRange(1, 1, 1, d.head.length).getValues()[0].map(String);
+      if (cur.join('|') !== d.head.join('|')) {
+        sh.getRange(1, 1, 1, d.head.length).setValues([d.head]);
+        sh.setFrozenRows(1);
+        const noIdx = d.head.indexOf('No Peserta');
+        if (noIdx >= 0) sh.getRange(1, noIdx + 1, sh.getMaxRows(), 1).setNumberFormat('@');
+      }
     }
     const n = sh.getLastRow();
     const ids = n > 1 ? sh.getRange(2, 1, n - 1, 1).getValues().map(r => String(r[0])) : [];
